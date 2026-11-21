@@ -1,0 +1,53 @@
+# Python
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+*.egg-info/
+build/
+.eggs/
+*.egg
+.pytest_cache/
+.ruff_cache/
+.coverage
+
+# Virtualenvs
+venv/
+.venv/
+.venv*/
+
+# Env / secrets
+.env
+*.env
+!.env.example
+
+# Data and weights (large; ship via ARTIFACT_URL or a volume)
+data/
+*.pt
+*.pth
+*.npz
+*.parquet
+*.pkl
+*.rpt
+# ...but tiny test fixtures are tracked
+!tests/**/fixtures/**
+!tests/**/fixtures/*.npz
+
+# Measured results ARE tracked
+!results/
+!results/*.json
+
+# Node
+node_modules/
+dist/
+dashboard/dist/
+twin/dist/
+dashboard/.env
+twin/.env
+
+# IDE / OS
+.vscode/
+.idea/
+*.swp
+.DS_Store
+Thumbs.db

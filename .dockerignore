@@ -1,0 +1,14 @@
+.git
+**/node_modules
+**/dist
+.venv*
+venv
+data
+results
+tests
+twin
+dashboard
+docs
+__pycache__
+*.pyc
+.env

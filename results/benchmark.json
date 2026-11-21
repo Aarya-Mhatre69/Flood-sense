@@ -1,0 +1,158 @@
+{
+  "date": "2026-11-20T10:56:07+05:30",
+  "network": "synthnet",
+  "hardware": {
+    "cpu": "Intel64 Family 6 Model 186 Stepping 2, GenuineIntel",
+    "logical_cores": 12,
+    "os": "Windows-11-10.0.26200-SP0",
+    "python": "3.12.10"
+  },
+  "unit_of_work": "---------------------------------\n  SWMM : ONE full storm event: T steps (default 96 x 5 min = 8 h), whole network.\n  Model: ONE forward() call = the per-node outputs the contract defines (head, flood\n         depth, risk, edge flow) for one rain window. `speedup_per_forward` divides one\n         SWMM event by one forward call; `speedup_full_trajectory` divides it by\n         T forward calls (one per output step), the like-for-like cost if a full\n         T-step trajectory is wanted. Both are reported, with the configuration.",
+  "swmm": {
+    "recorded_at_dataset_generation_s": {
+      "n": 400,
+      "median": 2.658781149366405,
+      "mean": 3.5124869357582065,
+      "p95": 7.503468094754493,
+      "min": 1.3344123001443222,
+      "max": 11.224792099674232
+    },
+    "live_retime_s": {
+      "n": 5,
+      "median": 1.9671877999790013,
+      "mean": 1.9546393800294026,
+      "p95": 2.332284340006299,
+      "min": 1.4326930000679567,
+      "max": 2.3457683000015095
+    },
+    "live_events": [
+      252,
+      203,
+      107,
+      123,
+      336
+    ],
+    "T_steps": 96,
+    "n_nodes": 257,
+    "n_edges": 286,
+    "definition": "solver wall-clock per full event (open+init+all steps+close), single-threaded, excl. result extraction and .inp writing"
+  },
+  "model": {
+    "path": "data\\graph\\model_weights.pt",
+    "warmup_iters": 3,
+    "timed_iters": 20,
+    "default_torch_threads": 8,
+    "runs": [
+      {
+        "n": 20,
+        "median": 0.19775845005642623,
+        "mean": 0.20015327501459979,
+        "p95": 0.21518020494258963,
+        "min": 0.19148639997001737,
+        "max": 0.21722089999821037,
+        "torch_threads": 1,
+        "batch": 1,
+        "rain_window_steps": 12,
+        "per_graph_median_s": 0.19775845005642623
+      },
+      {
+        "n": 20,
+        "median": 1.1577366499695927,
+        "mean": 1.1663450899883174,
+        "p95": 1.2220085449924227,
+        "min": 1.1397536000004038,
+        "max": 1.2301945999497548,
+        "torch_threads": 1,
+        "batch": 8,
+        "rain_window_steps": 12,
+        "per_graph_median_s": 0.1447170812461991
+      },
+      {
+        "n": 20,
+        "median": 0.24443169991718605,
+        "mean": 0.24556371999206023,
+        "p95": 0.24966224000090737,
+        "min": 0.23767870001029223,
+        "max": 0.2839105000020936,
+        "torch_threads": 4,
+        "batch": 1,
+        "rain_window_steps": 12,
+        "per_graph_median_s": 0.24443169991718605
+      },
+      {
+        "n": 20,
+        "median": 0.8094759499654174,
+        "mean": 0.8509393550164532,
+        "p95": 1.0329733300197406,
+        "min": 0.7914597999770194,
+        "max": 1.18622790009249,
+        "torch_threads": 4,
+        "batch": 8,
+        "rain_window_steps": 12,
+        "per_graph_median_s": 0.10118449374567717
+      }
+    ],
+    "checkpoint_metrics": {
+      "seed": 0,
+      "variant": "gnn",
+      "selected_on": "val_loss",
+      "val_loss": 1.1271355311075846,
+      "network": "synthnet",
+      "test": {
+        "all": {
+          "head_rmse_m": 1.940120816230774,
+          "head_mae_m": 1.191858172416687,
+          "flow_rmse_m3s": 1.815008521080017,
+          "flow_nse": 0.12769567966461182,
+          "flood_depth_rmse_m": 0.8574199080467224,
+          "flood_prevalence": 0.31934988498687744,
+          "risk_threshold": 0.7,
+          "flood_pr_auc": 0.5665756959596164,
+          "flood_f1": 0.5046620046620047,
+          "flood_precision": 0.5857173200970364,
+          "flood_recall": 0.44331344925328936
+        },
+        "extrap": {
+          "head_rmse_m": 2.6513819694519043,
+          "head_mae_m": 2.01839017868042,
+          "flow_rmse_m3s": 2.3837549686431885,
+          "flow_nse": 0.057197749614715576,
+          "flood_depth_rmse_m": 1.2135090827941895,
+          "flood_prevalence": 0.5485049486160278,
+          "risk_threshold": 0.7,
+          "flood_pr_auc": 0.8365453912434837,
+          "flood_f1": 0.5396610564154061,
+          "flood_precision": 0.8684715911752307,
+          "flood_recall": 0.39145351476316653
+        },
+        "in_distribution": {
+          "head_rmse_m": 0.9521192908287048,
+          "head_mae_m": 0.46864256262779236,
+          "flow_rmse_m3s": 1.0976006984710693,
+          "flow_nse": 0.24017328023910522,
+          "flood_depth_rmse_m": 0.29985466599464417,
+          "flood_prevalence": 0.11883916705846786,
+          "risk_threshold": 0.7,
+          "flood_pr_auc": 0.3485571038833075,
+          "flood_f1": 0.4361549089148115,
+          "flood_precision": 0.3274870061814215,
+          "flood_recall": 0.6527540927694406
+        }
+      },
+      "beats_baselines": false,
+      "note": "Held-out test: loses to node MLP and ridge baselines (see results/eval.json). Undertrained; not evidence of accuracy."
+    },
+    "data_hash": "7df562abb81f482c7753cc563e3fee59f6bcbd3751ea430960202b980a6b4b3d"
+  },
+  "speedup": {
+    "config": "torch_threads=1, batch=1, SWMM single-thread, same machine",
+    "swmm_median_s_live": 1.9671877999790013,
+    "swmm_median_s_recorded": 2.658781149366405,
+    "model_median_s_per_forward": 0.19775845005642623,
+    "speedup_per_forward": 9.947427275131382,
+    "speedup_full_trajectory": 0.10361903411595189,
+    "full_trajectory_assumption": "96 forward calls (one per output step) to match SWMM's 96-step event",
+    "speedup_per_graph_batched": 19.441593540245822,
+    "accuracy_note": "speedup is only meaningful alongside the held-out error in results/eval.json; this script measures time only"
+  }
+}

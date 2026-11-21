@@ -1,0 +1,30 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* Mapbox popup dark theme */
+.mapboxgl-popup-content {
+  background: #111827 !important;
+  border: 1px solid #374151 !important;
+  border-radius: 8px !important;
+  padding: 10px 14px !important;
+  color: #e5e7eb !important;
+  box-shadow: 0 10px 25px rgba(0,0,0,0.5) !important;
+}
+.mapboxgl-popup-tip { display: none; }
+.mapboxgl-popup-close-button {
+  color: #6b7280 !important;
+  font-size: 16px !important;
+  right: 6px !important;
+  top: 4px !important;
+}
+
+/* Scrollbar */
+* { scrollbar-width: thin; scrollbar-color: #374151 transparent; }
+::-webkit-scrollbar { width: 4px; height: 4px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: #374151; border-radius: 2px; }
+
+/* Pulse border animation for alert */
+@keyframes pulse-border { 0%,100% { border-left-color: #ef4444; } 50% { border-left-color: #fca5a5; } }
+.animate-pulse-border { animation: pulse-border 1.5s ease-in-out infinite; }

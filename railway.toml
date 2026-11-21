@@ -1,0 +1,16 @@
+# Railway deploy config. Variables to set in the Railway dashboard (never in git):
+#   ENV=production
+#   ARTIFACT_URL + ARTIFACT_SHA256 (or attach a volume at /app/data), optional MODEL_PATH
+#   CORS_ORIGINS (see .env.example)
+#   SUPABASE_URL, SUPABASE_ANON_KEY, SUPABASE_SERVICE_ROLE_KEY (all optional)
+[build]
+  builder        = "DOCKERFILE"
+  dockerfilePath = "Dockerfile"
+
+[deploy]
+  # The Dockerfile CMD binds to $PORT, which Railway injects.
+  healthcheckPath         = "/api/v1/health"
+  healthcheckTimeout      = 60
+  restartPolicyType       = "ON_FAILURE"
+  restartPolicyMaxRetries = 5
+  numReplicas             = 1

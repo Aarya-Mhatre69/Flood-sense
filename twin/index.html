@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>FloodSense Twin</title>
+  <meta name="description" content="Cinematic 3D flood digital twin of Navi Mumbai, running on synthetic stand-in data (not model output)." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg: #050912; --ink: #e6eefc; --dim: #8b9bb8; --line: rgba(160,190,255,.14);
+      --glass: rgba(10,18,34,.58); --cy: #29c3ff; --am: #ffb820; --rd: #ff3a2a;
+    }
+    * { box-sizing: border-box; margin: 0; }
+    html, body { height: 100%; background: var(--bg); color: var(--ink); font: 14px/1.4 Inter, system-ui, sans-serif; overflow: hidden; }
+    canvas#gl { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+    .mono { font-family: "JetBrains Mono", ui-monospace, monospace; }
+    .glass { background: var(--glass); border: 1px solid var(--line); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); border-radius: 14px; }
+
+    #brand { position: fixed; top: 20px; left: 24px; pointer-events: none; }
+    #brand b { font-size: 13px; letter-spacing: .28em; font-weight: 600; }
+    #brand span { display: block; font-size: 11px; letter-spacing: .18em; color: var(--dim); margin-top: 3px; }
+
+    #stats { position: fixed; top: 16px; right: 16px; width: 252px; padding: 14px 16px; }
+    #stats h4 { font-size: 10px; letter-spacing: .2em; color: var(--dim); font-weight: 500; margin-bottom: 8px; }
+    .row { display: flex; justify-content: space-between; align-items: baseline; padding: 5px 0; border-bottom: 1px solid var(--line); }
+    .row:last-of-type { border: 0; }
+    .row span { color: var(--dim); font-size: 12px; }
+    .row b { font-family: "JetBrains Mono", monospace; font-weight: 500; font-size: 15px; }
+    #crit b { color: var(--rd); }
+
+    #dock { position: fixed; left: 50%; bottom: 22px; transform: translateX(-50%); width: min(760px, calc(100vw - 28px)); padding: 14px 18px 12px; }
+    #dock .top { display: flex; align-items: center; gap: 14px; }
+    #rainval { min-width: 84px; font-size: 22px; font-weight: 500; }
+    #rainval small { font-size: 11px; color: var(--dim); margin-left: 3px; }
+    input[type=range] { flex: 1; accent-color: var(--cy); height: 4px; }
+    button { font: inherit; color: var(--ink); background: rgba(41,195,255,.12); border: 1px solid rgba(41,195,255,.4);
+      padding: 7px 13px; border-radius: 9px; cursor: pointer; transition: background .15s; white-space: nowrap; }
+    button:hover { background: rgba(41,195,255,.26); }
+    button.on { background: rgba(41,195,255,.34); }
+    button.ghost { background: transparent; border-color: var(--line); color: var(--dim); }
+    button.ghost.on { color: var(--ink); border-color: rgba(41,195,255,.5); }
+    #chips { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 10px; }
+    #chips button { font-size: 11px; padding: 4px 9px; }
+    #clock { font-size: 11px; color: var(--dim); letter-spacing: .1em; margin-top: 8px; display: flex; justify-content: space-between; }
+    #bar { height: 2px; background: var(--line); margin-top: 6px; border-radius: 2px; overflow: hidden; }
+    #bar i { display: block; height: 100%; width: 0; background: linear-gradient(90deg, var(--cy), var(--am), var(--rd)); }
+
+    #badge { position: fixed; left: 24px; bottom: 22px; max-width: 250px; font-size: 10.5px; color: var(--dim); padding: 9px 11px; line-height: 1.45; }
+    #badge b { color: var(--am); letter-spacing: .14em; font-weight: 600; display: block; margin-bottom: 2px; }
+
+    #labels { position: fixed; inset: 0; pointer-events: none; overflow: hidden; }
+    #labels div { position: absolute; font-size: 10px; letter-spacing: .16em; text-transform: uppercase; color: rgba(220,235,255,.85);
+      text-shadow: 0 1px 8px #000; transform: translate(-50%, -100%); white-space: nowrap; transition: opacity .2s; }
+    #labels div::after { content: ""; display: block; width: 1px; height: 12px; background: rgba(220,235,255,.5); margin: 2px auto 0; }
+
+    #intro { position: fixed; inset: 0; display: grid; place-items: center; text-align: center;
+      background: radial-gradient(ellipse at center, rgba(5,9,18,.15), rgba(5,9,18,.88)); transition: opacity 1.2s; z-index: 10; }
+    #intro.gone { opacity: 0; pointer-events: none; }
+    #intro h1 { font-size: clamp(30px, 6vw, 68px); font-weight: 500; letter-spacing: .08em; line-height: 1.05; }
+    #intro h1 em { font-style: normal; color: var(--cy); }
+    #intro p { color: var(--dim); max-width: 460px; margin: 16px auto 28px; }
+    #intro button { font-size: 13px; letter-spacing: .22em; padding: 13px 28px; border-radius: 40px; }
+    #loadmsg { color: var(--dim); font-size: 12px; letter-spacing: .2em; }
+    .hide { display: none !important; }
+    @media (max-width: 720px) { #stats { top: auto; bottom: 150px; right: 10px; width: 170px; padding: 9px 11px; } #badge { display: none; } #brand { left: 14px; } }
+  </style>
+</head>
+<body>
+  <canvas id="gl"></canvas>
+  <div id="labels"></div>
+
+  <div id="brand"><b>FLOODSENSE</b><span>SYNTHETIC STAND-IN CITY</span></div>
+
+  <div id="stats" class="glass">
+    <h4>SIMULATED (STAND-IN DATA)</h4>
+    <div class="row"><span>Rainfall</span><b id="s-rain">0 mm/h</b></div>
+    <div class="row"><span>Flooded area</span><b id="s-area">0.0 km²</b></div>
+    <div class="row"><span>Max depth</span><b id="s-depth">0.00 m</b></div>
+    <div class="row"><span>Nodes at risk</span><b id="s-risk">0</b></div>
+    <div class="row" id="crit"><span>Critical nodes</span><b id="s-crit">0</b></div>
+  </div>
+
+  <div id="badge" class="glass mono"><b>SYNTHETIC DEMO DATA</b><span id="srcnote"></span></div>
+
+  <div id="dock" class="glass">
+    <div class="top">
+      <div id="rainval" class="mono">0<small>mm/h</small></div>
+      <input id="rain" type="range" min="0" max="250" step="1" value="0" aria-label="Rainfall intensity" />
+      <button id="storm">▶ Cloudburst</button>
+      <button id="cam" class="ghost">Cinematic</button>
+      <button id="net" class="ghost on">Network</button>
+      <button id="mute" class="ghost">Sound</button>
+    </div>
+    <div id="clock" class="mono"><span id="clk">STORM CLOCK 00:00</span><span id="phase">IDLE</span></div>
+    <div id="bar"><i></i></div>
+    <div id="chips"></div>
+  </div>
+
+  <div id="intro">
+    <div>
+      <h1>The city,<br /><em>underwater</em> before it happens.</h1>
+      <p id="introp">A cinematic flood demo on a procedurally generated, Navi Mumbai-inspired city. Synthetic stand-in data, not SWMM or model output. Drag the rain. Watch the drains surcharge.</p>
+      <div id="loadmsg">LOADING TWIN…</div>
+      <button id="enter" class="hide">ENTER THE TWIN</button>
+    </div>
+  </div>
+
+  <script type="module" src="/src/main.ts"></script>
+</body>
+</html>
