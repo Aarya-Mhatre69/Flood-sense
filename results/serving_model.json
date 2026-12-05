@@ -59,14 +59,14 @@
       "flood_pr_auc": 0.9863246190532439,
       "flood_depth_rmse_m": 0.2838735083738963
     },
-    "eval_json_date": "2026-11-20T10:53:31+05:30",
+    "eval_json_date": "2026-12-05T20:42:15+05:30",
     "beats_baselines": true,
     "beats_baselines_vs": [
       "dry_state",
       "node_mean",
       "ridge"
     ],
-    "beats_gnn": true,
+    "beats_gnn": false,
     "source": "results/eval.json"
   },
   "beats_baselines_detail": {

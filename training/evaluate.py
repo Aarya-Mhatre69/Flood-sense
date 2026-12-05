@@ -141,6 +141,22 @@ def job_gnn(net, parts: Path, variant: str, seed: int, a):
                     net.data_hash)
 
 
+def job_ckpt(net, parts: Path, ckpt: str, name: str, a):
+    """Score an already-trained GNN checkpoint with the same protocol as job_gnn (threshold on val, test once)."""
+    from app.models.gnn import load_model
+    model = load_model(ckpt, device="cpu")
+    meta = getattr(model, "metrics", None) or {}
+    va, te = net.idx(1), net.idx(2)
+    thr = _val_thr(net, predict_gnn(model, net, va))
+    rep = full_report(predict_gnn(model, net, te), _truth(net, te), thr, net.extrap[te])
+    run = {"seed": meta.get("seed", 0), "train_seconds": float(meta.get("train_seconds", 0.0) or 0.0),
+           "best_epoch": meta.get("best_epoch"), "val_loss": meta.get("val_loss"), "source_checkpoint": Path(ckpt).name,
+           "test": rep}
+    _write(parts / f"{name}_s{run['seed']}.json",
+           {"name": name, "n_params": sum(p.numel() for p in model.parameters()), "run": run})
+    print(json.dumps({k: v for k, v in _clean(rep).get("all", {}).items()}, indent=1))
+
+
 def job_mlp(net, parts: Path, seed: int, a):
     from training.train import build_model
     va, te = net.idx(1), net.idx(2)
@@ -187,7 +203,7 @@ def merge(net, parts: Path, out: Path, model_out: str, a):
         Path(model_out).parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(parts / f"gnn_s{best['seed']}.pt", model_out)
         try:
-            ck_path = str(Path(model_out).resolve().relative_to(ROOT))
+            ck_path = Path(model_out).resolve().relative_to(ROOT).as_posix()
         except ValueError:
             ck_path = Path(model_out).name
         result["checkpoint"] = {"path": ck_path, "variant": "gnn", "seed": best["seed"],
@@ -201,7 +217,7 @@ def main() -> None:
 
     ap = argparse.ArgumentParser()
     ap.add_argument("--net", required=True)
-    ap.add_argument("--job", default=None, help="baselines | gnn:<variant>:<seed> | mlp:<seed>")
+    ap.add_argument("--job", default=None, help="baselines | gnn:<variant>:<seed> | mlp:<seed> | ckpt:<path>:<name>")
     ap.add_argument("--merge", action="store_true")
     ap.add_argument("--epochs", type=int, default=12)
     ap.add_argument("--hidden", type=int, default=32)
@@ -231,6 +247,9 @@ def main() -> None:
     elif a.job and a.job.startswith("gnn:"):
         _, v, s = a.job.split(":")
         job_gnn(net, parts, v, int(s), a)
+    elif a.job and a.job.startswith("ckpt:"):
+        _, path, name = a.job.split(":", 2) if a.job.count(":") == 2 else (None, *a.job[5:].rsplit(":", 1))
+        job_ckpt(net, parts, path, name, a)
     elif a.job and a.job.startswith("mlp:"):
         job_mlp(net, parts, int(a.job.split(":")[1]), a)
     else:

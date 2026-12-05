@@ -19,6 +19,28 @@ drainage simulator?** It comes with a web API, a map dashboard and a 3D demo.
 rain in (mm/hour) ──> model ──> for each manhole: water level, flood depth, flood risk, pipe flow
 ```
 
+## How the pieces fit
+
+```mermaid
+flowchart LR
+  subgraph FS["FloodSense (this repo)"]
+    SWMM["SWMM 5.2 on a synthetic<br/>257-node network"] -->|400 storms| TRAIN["training/<br/>MLP, GNN, baselines"]
+    TRAIN -->|checkpoint + results/eval.json| API["FastAPI<br/>/predict  /flood-result"]
+    API --> DASH["React dashboard"]
+    METEO["Open-Meteo rain"] -.->|live rain, real cities only| API
+  end
+  subgraph CT["CityTwin (separate repo)"]
+    DATA["Overture + OSM + Copernicus DEM"] --> PIPE["pipeline/ (Python)<br/>heights, ground, tiles"]
+    PIPE --> TILES["out/city/ tiles"]
+    TILES --> WEB["3D viewer (Three.js)"]
+    SIM["GPU flood scenario<br/>(uncalibrated)"] --> WEB
+  end
+  API ==>|"FloodResult v1 JSON<br/>(labels travel with the data)"| WEB
+  SIM ==>|"FloodResult v1 (save / load)"| WEB
+```
+Thick arrows are the shared **FloodResult** format ([docs/FLOOD_RESULT_CONTRACT.md](docs/FLOOD_RESULT_CONTRACT.md)). The 3D viewer
+refuses any result made for a different city, so today it shows FloodSense output only once a real Navi Mumbai network exists.
+
 ## How good is it?
 
 We trained on 280 storms, tuned on 60 and tested on 60 the model had never seen (28 of those are bigger than any storm
@@ -26,19 +48,23 @@ in training). Lower "head error" is better; higher NSE / F1 / PR-AUC is better (
 
 | Model | Water-level error (m) | Flow NSE | Flood F1 | Flood PR-AUC |
 |---|---|---|---|---|
-| **Simple per-manhole network (MLP), 3 seeds: this is what the API serves** | **0.50** | **0.92** | **0.93** | **0.99** |
+| **Simple per-manhole network (MLP), 3 seeds: this is what the API serves** | 0.50 | **0.92** | 0.93 | 0.986 |
+| Graph neural network (GNN), 3 seeds x 40 epochs | **0.45** (±0.06) | 0.88 (±0.05) | **0.95** | **0.992** |
 | Ridge regression (a straight-line baseline) | 0.76 | 0.76 | 0.90 | 0.98 |
-| Graph neural network (GNN), message passing off | 1.85 | 0.16 | 0.79 | 0.85 |
-| Graph neural network (GNN), 1 seed | 1.94 | 0.13 | 0.50 | 0.57 |
+| Wider GNN (64 wide, 4 layers), 1 seed x 40 epochs | 1.26 | 0.56 | 0.76 | 0.76 |
+| GNN with message passing off, 1 seed x 7 epochs | 1.85 | 0.16 | 0.79 | 0.85 |
 | "Always predict each manhole's average" | 1.94 | 0.23 | 0.46 | 0.37 |
 | "Rain changes nothing" | 2.17 | -0.10 | 0.00 | 0.32 |
 
 What this means, plainly:
-* The **simple network wins** and beats the baselines, so the API serves it (`data/graph/model_weights.pt`).
-* The fancier **graph neural network loses**, even to "predict the average". It was trained for only 7 epochs with
-  one seed, so this says *this* GNN is bad, not that GNNs can't work. It is kept (`model_weights_gnn.pt`) and labelled
-  as worse than baseline.
-* The winner looks at each manhole on its own. It has learned this one network; it will **not** work on a new city
+* Trained properly (40 epochs, 3 seeds), the **graph neural network is now the most accurate on water level and flood
+  detection**, but the simple network is still better on pipe flow (NSE 0.92 vs 0.88) and gives steadier results across
+  seeds (the GNN seeds range from 0.40 to 0.53 m water-level error).
+* Our rule is that a model is served only if it wins on **every** score. The GNN does not, so the API keeps serving the
+  simple network (`data/graph/model_weights.pt`). The best GNN seed (picked on tuning data, not test) is saved as
+  `model_weights_gnn.pt`; it passes the startup rain check and can be served with `MODEL_PATH` (it is then labelled `validated`).
+* The earlier "GNN loses to everything" result came from 7 epochs of training; those runs are kept in `results/parts_gnn7/`.
+* The simple network looks at each manhole on its own. It has learned this one network; it will **not** work on a new city
   without retraining.
 
 How the served model reacts to steady rain for 8 hours (`results/serving_latency.json`): 0 mm/h → 0 of 257 manholes
@@ -95,7 +121,7 @@ cd dashboard && npm install && npm run dev
 
 Everything at once (API + dashboard + the CityTwin 3D view, each in its own window; needs `../citytwin` next to this folder):
 ```powershell
-powershell -ExecutionPolicy Bypass -File scriptsun_all.ps1
+powershell -ExecutionPolicy Bypass -File scripts\run_all.ps1
 ```
 Then follow [`docs/TESTING.md`](docs/TESTING.md).
 
@@ -108,14 +134,15 @@ docker run -p 8000:8000 -v "$PWD/data/graph:/app/data/graph:ro" floodsense-api
 Rebuilding the results is slow and needs `pyswmm`:
 ```bash
 python scripts/gen_swmm_dataset.py --help
-python -m training.evaluate --net synthnet --job baselines   # then gnn:gnn:0, mlp:0..2, --merge
+python -m training.evaluate --net synthnet --job baselines   # then gnn:gnn:0..2 --epochs 40, mlp:0..2, --merge --epochs 40
 python -m training.export_serving --net synthnet
 python -m training.bench_serving --label after
 ```
 
 ## Known gaps
 * No real drainage data. The network and storms are synthetic; the "truth" is SWMM, not observed floods.
-* The GNN needs proper training (more epochs, several seeds) before it can be compared fairly.
+* The GNN and the simple network disagree a lot on steady rain (at 25 mm/h for 12 h: 0 vs 216 of 257 manholes flood; `results/rain_response_2026-12-05.json`).
+  Neither has been checked against SWMM for steady rain, only for the 400 storm shapes.
 * Live rain comes from Open-Meteo, but the models were trained on invented design storms.
 * Use `numpy<2` with `torch 2.3` (the old torch/numpy bridge is broken; see `app/models/tensor_compat.py`).
 * Not yet run for real: database migrations on Postgres, a live deployment.

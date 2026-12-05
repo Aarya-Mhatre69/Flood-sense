@@ -1,47 +1,40 @@
-Disabling PyTorch because PyTorch >= 2.4 is required but found 2.3.0
-PyTorch was not found. Models won't be available and only tokenizers, configuration and file/data utilities can be used.
-
-A module that was compiled using NumPy 1.x cannot be run in
-NumPy 2.4.6 as it may crash. To support both 1.x and 2.x
-versions of NumPy, modules must be compiled with NumPy 2.0.
-Some module may need to rebuild instead e.g. with 'pybind11>=2.12'.
-
-If you are a user of the module, the easiest solution will be to
-downgrade to 'numpy<2' or try to upgrade the affected module.
-We expect that some modules will need time to support NumPy 2.
-
-Traceback (most recent call last):  File "<frozen runpy>", line 198, in _run_module_as_main
-  File "<frozen runpy>", line 88, in _run_code
-  File "C:\Users\aarya\OneDrive\Desktop\CODING\floodsense\training\evaluate.py", line 33, in <module>
-    from app.models.gnn import save_checkpoint
-  File "C:\Users\aarya\OneDrive\Desktop\CODING\floodsense\app\models\gnn.py", line 41, in <module>
-    from torch_geometric.nn import GATv2Conv
-  File "C:\Users\aarya\AppData\Local\Programs\Python\Python312\Lib\site-packages\torch_geometric\__init__.py", line 5, in <module>
-    from .isinstance import is_torch_instance
-  File "C:\Users\aarya\AppData\Local\Programs\Python\Python312\Lib\site-packages\torch_geometric\isinstance.py", line 8, in <module>
-    import torch._dynamo
-  File "C:\Users\aarya\AppData\Local\Programs\Python\Python312\Lib\site-packages\torch\_dynamo\__init__.py", line 64, in <module>
-    torch.manual_seed = disable(torch.manual_seed)
-  File "C:\Users\aarya\AppData\Local\Programs\Python\Python312\Lib\site-packages\torch\_dynamo\decorators.py", line 50, in disable
-    return DisableContext()(fn)
-  File "C:\Users\aarya\AppData\Local\Programs\Python\Python312\Lib\site-packages\torch\_dynamo\eval_frame.py", line 410, in __call__
-    (filename is None or trace_rules.check(fn))
-  File "C:\Users\aarya\AppData\Local\Programs\Python\Python312\Lib\site-packages\torch\_dynamo\trace_rules.py", line 3378, in check
-    return check_verbose(obj, is_inlined_call).skipped
-  File "C:\Users\aarya\AppData\Local\Programs\Python\Python312\Lib\site-packages\torch\_dynamo\trace_rules.py", line 3361, in check_verbose
-    rule = torch._dynamo.trace_rules.lookup_inner(
-  File "C:\Users\aarya\AppData\Local\Programs\Python\Python312\Lib\site-packages\torch\_dynamo\trace_rules.py", line 3442, in lookup_inner
-    rule = get_torch_obj_rule_map().get(obj, None)
-  File "C:\Users\aarya\AppData\Local\Programs\Python\Python312\Lib\site-packages\torch\_dynamo\trace_rules.py", line 2782, in get_torch_obj_rule_map
-    obj = load_object(k)
-  File "C:\Users\aarya\AppData\Local\Programs\Python\Python312\Lib\site-packages\torch\_dynamo\trace_rules.py", line 2811, in load_object
-    val = _load_obj_from_str(x[0])
-  File "C:\Users\aarya\AppData\Local\Programs\Python\Python312\Lib\site-packages\torch\_dynamo\trace_rules.py", line 2795, in _load_obj_from_str
-    return getattr(importlib.import_module(module), obj_name)
-  File "C:\Users\aarya\AppData\Local\Programs\Python\Python312\Lib\importlib\__init__.py", line 90, in import_module
-    return _bootstrap._gcd_import(name[level:], package, level)
-  File "C:\Users\aarya\AppData\Local\Programs\Python\Python312\Lib\site-packages\torch\nested\_internal\nested_tensor.py", line 417, in <module>
-    values=torch.randn(3, 3, device="meta"),
-ep   1 train=1.6565 val=1.3319 (372s)
-ep   2 train=1.4133 val=1.1134 (1114s)
-ep   3 train=1.3340 val=0.9427 (1862s)
+ep   1 train=1.6565 val=1.3317 (170s)
+ep   2 train=1.3985 val=1.1073 (342s)
+ep   3 train=1.3858 val=1.0114 (516s)
+ep   4 train=1.0304 val=0.6995 (680s)
+ep   5 train=0.5637 val=0.6611 (885s)
+ep   6 train=0.4654 val=0.2995 (1084s)
+ep   7 train=0.3435 val=0.2403 (1282s)
+ep   8 train=0.2706 val=0.1702 (1447s)
+ep   9 train=0.3169 val=0.3377 (1579s)
+ep  10 train=0.3154 val=0.1554 (1737s)
+ep  11 train=0.2295 val=0.1302 (1926s)
+ep  12 train=0.2278 val=0.2153 (2108s)
+ep  13 train=0.2522 val=0.1292 (2244s)
+ep  14 train=0.1890 val=0.1426 (2371s)
+ep  15 train=0.1769 val=0.1090 (2480s)
+ep  16 train=0.1740 val=0.1640 (2595s)
+ep  17 train=0.2040 val=0.1007 (2704s)
+ep  18 train=0.1589 val=0.2123 (2860s)
+ep  19 train=0.1887 val=0.2054 (2967s)
+ep  20 train=0.1574 val=0.1105 (3079s)
+ep  21 train=0.1507 val=0.1143 (3186s)
+ep  22 train=0.1455 val=0.1030 (3294s)
+ep  23 train=0.1276 val=0.0880 (3400s)
+ep  24 train=0.1390 val=0.0947 (3503s)
+ep  25 train=0.1272 val=0.0840 (3607s)
+ep  26 train=0.1219 val=0.1019 (3710s)
+ep  27 train=0.1132 val=0.0831 (3814s)
+ep  28 train=0.1100 val=0.0955 (3917s)
+ep  29 train=0.1101 val=0.0802 (4020s)
+ep  30 train=0.1076 val=0.1298 (4123s)
+ep  31 train=0.1196 val=0.0864 (4226s)
+ep  32 train=0.1105 val=0.0789 (4330s)
+ep  33 train=0.1021 val=0.0774 (4434s)
+ep  34 train=0.0998 val=0.0732 (4539s)
+ep  35 train=0.1004 val=0.0746 (4642s)
+ep  36 train=0.0988 val=0.0746 (4745s)
+ep  37 train=0.0973 val=0.0722 (4849s)
+ep  38 train=0.0974 val=0.0730 (4953s)
+ep  39 train=0.0966 val=0.0727 (5056s)
+ep  40 train=0.0967 val=0.0728 (5158s)

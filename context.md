@@ -12,12 +12,14 @@ file is working state for future sessions.
   storms, whole-event split 280/60/60 (`results/swmm_dataset.json`). No real Mumbai/BMC drainage data in the repo.
 - **Training time axis**: 20-minute steps, T = 24 (`results/eval.json`: `time_stride 4`, `dt_minutes 20`).
 - **Models** (`results/eval.json`, 60 test events): node MLP (no message passing) head RMSE 0.50 / flow NSE 0.92 /
-  F1 0.93; ridge 0.76 / 0.76 / 0.90; GNN (hidden 32, 3 layers, 52,468 params, 7 epochs, 1 seed) 1.94 / 0.13 / 0.50.
-  The GNN loses to the baselines; this is an undertrained checkpoint, not a verdict on GNNs.
+  F1 0.93; ridge 0.76 / 0.76 / 0.90; GNN (hidden 32, 3 layers, 52,468 params, 40 epochs, 3 seeds) 0.45 / 0.88 / 0.95
+  (PR-AUC 0.99). The GNN beats every baseline and beats the MLP on head, F1 and PR-AUC, but not on flow NSE, so it is
+  not served (rule: win on every criterion). 7-epoch runs: `results/parts_gnn7/`.
 - **Served model**: node MLP (`arch: node_mlp`, `app/models/node_mlp.py`), exported by `python -m
   training.export_serving` to `data/graph/model_weights.pt`; `beats_baselines: true` is computed from
   `results/eval.json` (`results/serving_model.json`). The GNN checkpoint is `data/graph/model_weights_gnn.pt`
-  (`MODEL_PATH` to serve it; status `underperforms_baseline` / `failed_sanity`).
+  (seed 2, picked on val loss; `MODEL_PATH` to serve it; metadata `beats_baselines: true`, `beats_node_mlp: false`,
+  so it reports `validated`; passes the rain-response gate).
 - **Train == serve** (`tests/test_serving_contract.py`): raw features (no min-max in `graph_store`), hourly rain
   resampled to 20-min steps / 24-step window by `inference.to_model_steps`, served output equals the evaluation path,
   head >= invert, rain response monotone through the API (0 mm/hr -> 0 flooded nodes).

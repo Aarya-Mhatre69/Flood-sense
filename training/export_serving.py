@@ -137,7 +137,7 @@ def main() -> None:
     Path(a.out).parent.mkdir(parents=True, exist_ok=True)
     save_checkpoint(served, a.out, metrics, net.data_hash, serving=serving, extra=extra)
     Path(a.report).write_text(json.dumps(_clean({
-        "checkpoint": str(Path(a.out).relative_to(ROOT)) if Path(a.out).is_absolute() and ROOT in Path(a.out).parents else str(a.out),
+        "checkpoint": Path(a.out).relative_to(ROOT).as_posix() if Path(a.out).is_absolute() and ROOT in Path(a.out).parents else str(a.out),
         "arch": "node_mlp", "metrics": metrics, "beats_baselines_detail": verdict["criteria"],
         "parity_max_abs_diff_vs_training_predict": drift, "serving": serving}), indent=2))
     print(json.dumps({"beats_baselines": metrics["beats_baselines"], "beats_gnn": metrics["beats_gnn"],
