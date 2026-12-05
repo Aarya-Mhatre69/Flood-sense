@@ -1,0 +1,13 @@
+network: 1045 nodes, 1344 conduits (315 loop conduits); events=400, T=96x5min
+[   1/400] chicago     128.3mm peak 200.0 wall 17.73s cont +0.76% flooded_frac 0.144
+[  11/400] chicago      26.7mm peak  58.5 wall 8.97s cont -0.01% flooded_frac 0.000
+[  21/400] chicago     144.6mm peak 200.0 wall 29.75s cont +0.70% flooded_frac 0.165
+[  31/400] multipeak    30.5mm peak  30.1 wall 13.63s cont -0.00% flooded_frac 0.000
+[  41/400] multipeak    33.8mm peak  41.2 wall 16.59s cont +0.01% flooded_frac 0.000
+[  51/400] multipeak    17.7mm peak  21.4 wall 11.21s cont -0.01% flooded_frac 0.000
+[  61/400] multipeak    15.3mm peak  15.9 wall 11.17s cont -0.02% flooded_frac 0.000
+[  71/400] chicago      73.6mm peak 165.0 wall 26.36s cont +1.14% flooded_frac 0.024
+[  81/400] multipeak    47.4mm peak  35.4 wall 52.43s cont -0.02% flooded_frac 0.000
+[  91/400] multipeak    19.9mm peak  21.2 wall 8.41s cont -0.02% flooded_frac 0.000
+[ 101/400] multipeak    80.8mm peak 173.2 wall 15.42s cont +0.97% flooded_frac 0.066
+[ 111/400] multipeak    19.2mm peak  36.2 wall 8.10s cont -0.01% flooded_frac 0.000

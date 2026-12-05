@@ -64,7 +64,7 @@ def scenarios(request: Request, req: ScenarioRequest):
     """
     city = req.city_name.lower().strip()
     bundle = get_bundle(request, city)
-    model = get_model(request)
+    model = get_model(request, city)
 
     rain = sorted({float(r) for r in req.rainfall_scenarios})
     if req.include_nodes and len(rain) > MAX_NODE_RESULT_SCENARIOS:

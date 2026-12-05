@@ -425,3 +425,16 @@ def test_429_uses_common_envelope(client, monkeypatch):
     j = r.json()
     assert j["error"] == "rate_limited" and j["request_id"] == r.headers["x-request-id"]
     assert int(r.headers["retry-after"]) >= 1 and "detail" in j
+
+
+def test_model_trained_on_another_network_is_not_used(fake_app):
+    """A checkpoint trained on network A must never answer for city B (it would be mislabelled 'validated')."""
+    from tests.conftest import FakeModel
+    fake_app.state.model = FakeModel(metrics={"beats_baselines": True, "network": "somewhere_else"})
+    with TestClient(fake_app) as c:
+        city = c.get("/api/v1/cities").json()[0]["name"]
+        r = c.post("/api/v1/predict", json={"city_name": city, "rainfall_mm_per_hour": 10})
+        assert r.status_code == 503 and "No model has been trained" in r.json()["detail"]
+        assert c.get("/api/v1/cities").json()[0]["model_loaded"] is False
+        fake_app.state.city_models = {city: FakeModel(metrics={"beats_baselines": True, "network": city})}
+        assert c.post("/api/v1/predict", json={"city_name": city, "rainfall_mm_per_hour": 10}).status_code == 200

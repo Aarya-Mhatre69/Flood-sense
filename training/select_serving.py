@@ -14,6 +14,7 @@ Rule, in order:
      A tie keeps the cheaper model (node_mlp).
 
     python -m training.select_serving            # writes model_weights.pt + results/serving_model.json
+    python -m training.select_serving --net navi_mumbai   # data/graph/navi_mumbai.model.pt (per-city model)
 """
 from __future__ import annotations
 
@@ -36,6 +37,16 @@ def steady_agreement(steady: dict, name: str, max_mm_hr: float = STEADY_MAX_MM_H
     lv = np.asarray(steady["levels_mm_hr"])
     agr = np.asarray(steady["models"][name]["flood_agreement"])
     return float(agr[lv <= max_mm_hr].mean())
+
+
+def paths(net: str) -> tuple[dict, Path, Path, Path, Path]:
+    """candidates, served checkpoint, report, eval json, steady-rain json for a network."""
+    g, r = ROOT / "data" / "graph", ROOT / "results"
+    if net == "synthnet":
+        return ({k: ROOT / v for k, v in CANDIDATES.items()}, g / "model_weights.pt", r / "serving_model.json",
+                r / "eval.json", r / "steady_rain_check.json")
+    return ({"gnn": g / f"{net}.gnn.pt", "node_mlp": g / f"{net}.mlp.pt"}, g / f"{net}.model.pt",
+            r / f"serving_model_{net}.json", r / f"eval_{net}.json", r / f"steady_rain_check_{net}.json")
 
 
 def decide(ev: dict, steady: dict, gate: dict[str, bool]) -> dict:
@@ -71,29 +82,29 @@ def main() -> None:
     from app.models.gnn import load_model
 
     ap = argparse.ArgumentParser()
-    ap.add_argument("--out", default=str(ROOT / "data" / "graph" / "model_weights.pt"))
-    ap.add_argument("--report", default=str(ROOT / "results" / "serving_model.json"))
+    ap.add_argument("--net", default="synthnet")
     a = ap.parse_args()
+    cands, out, report_p, ev_p, steady_p = paths(a.net)
 
-    ev = json.load(open(ROOT / "results" / "eval.json"))
-    steady = json.load(open(ROOT / "results" / "steady_rain_check.json"))
-    bundle = load_all_graphs()["synthnet"]
+    ev = json.load(open(ev_p))
+    steady = json.load(open(steady_p))
+    bundle = load_all_graphs()[a.net]
     gate, sanity = {}, {}
-    for name, rel in CANDIDATES.items():
-        p = ROOT / rel
+    for name, p in cands.items():
         if not p.is_file():
             continue
         m = load_model(str(p))
         warmup(m, bundle)
         gate[name], sanity[name] = bool(m.sanity.get("ok")), m.sanity
     d = decide(ev, steady, gate)
-    shutil.copyfile(ROOT / CANDIDATES[d["chosen"]], a.out)
-    report = {"date": dt.datetime.now().astimezone().isoformat(timespec="seconds"),
-              "served": Path(a.out).resolve().relative_to(ROOT).as_posix(), "source": CANDIDATES[d["chosen"]],
+    shutil.copyfile(cands[d["chosen"]], out)
+    rel = lambda p: p.resolve().relative_to(ROOT).as_posix()  # noqa: E731
+    report = {"date": dt.datetime.now().astimezone().isoformat(timespec="seconds"), "network": a.net,
+              "served": rel(out), "source": rel(cands[d["chosen"]]),
               "rule": __doc__.split("Rule, in order:")[1].split("python -m")[0].strip(),
-              "evidence": ["results/eval.json", "results/steady_rain_check.json"],
+              "evidence": [rel(ev_p), rel(steady_p)],
               **d, "rain_gate": sanity}
-    Path(a.report).write_text(json.dumps(report, indent=2))
+    report_p.write_text(json.dumps(report, indent=2))
     print(json.dumps({k: report[k] for k in ("chosen", "wins")}, indent=1))
 
 

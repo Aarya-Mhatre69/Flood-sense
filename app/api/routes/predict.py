@@ -82,7 +82,7 @@ async def compute_prediction(request: Request, req: PredictRequest):
     """
     city = req.city_name.lower().strip()
     bundle = get_bundle(request, city)
-    model = get_model(request)
+    model = get_model(request, city)
 
     lat = lon = None
     valid_time = None

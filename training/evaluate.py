@@ -230,8 +230,8 @@ def main() -> None:
     ap.add_argument("--parts-dir", default=str(ROOT / "results" / "parts"))
     ap.add_argument("--out", default=str(ROOT / "results" / "eval.json"))
     ap.add_argument("--model-out", default=str(MODEL_PATH.with_name("model_weights_gnn.pt")),
-                    help="GNN checkpoint copy. NOT the served model_weights.pt (that is the node MLP: "
-                         "python -m training.export_serving)")
+                    help="GNN candidate checkpoint (best seed on val loss). The served model is chosen by "
+                         "python -m training.select_serving")
     a = ap.parse_args()
     torch.set_num_threads(a.threads)
 

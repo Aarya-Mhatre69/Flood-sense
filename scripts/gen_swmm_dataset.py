@@ -3,6 +3,8 @@
 Run with the dedicated venv (pyswmm is not installed globally):
 
     .venv-swmm\\Scripts\\python scripts/gen_swmm_dataset.py --events 400
+    # approximate network for a real area (needs a CityTwin build + OSM extract, see swmm/osm_network.py):
+    .venv-swmm\\Scripts\\python scripts/gen_swmm_dataset.py --network osm --name navi_mumbai --workers 4
 
 Outputs
 -------
@@ -12,7 +14,8 @@ data/swmm/<net>/events.npz  rain, head, flow, flood_depth, split, swmm_wall_s, e
 results/swmm_dataset.json   dataset statistics, timing, hardware
 
 Labels are the SWMM dynamic-wave solution. Nothing is computed from an invented formula.
-The network is SYNTHETIC (swmm/network.py) - see results/swmm_dataset.json["network_source"].
+The network is SYNTHETIC (swmm/network.py) or an APPROXIMATION inferred from open data (swmm/osm_network.py);
+see results/swmm_dataset*.json["network_source"].
 """
 from __future__ import annotations
 
@@ -85,8 +88,11 @@ def build_graph_arrays(net, origin_lat, origin_lon):
     nf = np.stack([net.invert, net.max_depth, net.sub_area_ha * 1e4, net.sub_imperv,
                    net.sub_slope, in_deg, out_deg, net.is_outfall.astype(float)], 1)
     ea = np.stack([length, rough, cap], 1)
-    lat = origin_lat + net.node_xy[:, 1] / 111_320.0
-    lon = origin_lon + net.node_xy[:, 0] / (111_320.0 * math.cos(math.radians(origin_lat)))
+    if "lon" in net.meta:                       # real place: true WGS84 positions from the builder
+        lat, lon = np.asarray(net.meta["lat"]), np.asarray(net.meta["lon"])
+    else:
+        lat = origin_lat + net.node_xy[:, 1] / 111_320.0
+        lon = origin_lon + net.node_xy[:, 0] / (111_320.0 * math.cos(math.radians(origin_lat)))
 
     def stats(a):
         sd = a.std(0)
@@ -122,18 +128,41 @@ def write_graph(net, out, a):
     gio = _graph_io()
     g, extra = build_graph_arrays(net, a.origin_lat, a.origin_lon)
     N, E = len(net.node_ids), len(net.links)
-    g["metadata"].update(
-        display_name="Synthetic storm-drain network (SWMM ground truth)", name=a.name,
-        center_lat=float(g["lat"].mean()), center_lon=float(g["lon"].mean()), data_source="synthetic",
-        n_nodes=N, n_edges=E, synthetic=True, coords_are_local=True, topology_only=False,
-        layout="synthetic planar grid (metres) mapped to lat/lon around an arbitrary origin; NOT a real place",
-        network_generator="swmm/network.py", labels="EPA SWMM 5 dynamic wave via pyswmm",
-        build_params=dict(grid=a.grid, seed=a.net_seed, design_mm_hr=a.design_mm_hr),
-        created=dt.datetime.now(dt.timezone.utc).isoformat(), flow_units="CMS", step_min=STEP_MIN, T=a.T, elevation_source="synthetic invert elevations")
+    common = dict(name=a.name, center_lat=float(g["lat"].mean()), center_lon=float(g["lon"].mean()),
+                  n_nodes=N, n_edges=E, synthetic=True, topology_only=False, labels="EPA SWMM 5 dynamic wave via pyswmm",
+                  created=dt.datetime.now(dt.timezone.utc).isoformat(), flow_units="CMS", step_min=STEP_MIN, T=a.T)
+    if a.network == "osm":
+        g["metadata"].update(
+            **common, display_name=f"{a.display_name}: approximate drain network (inferred, not the real system)",
+            data_source="approximate_osm", coords_are_local=False,
+            layout="real place: drains inferred along OSM main roads and waterways, levels from the Copernicus DEM; "
+                   "NOT the city's real drainage system",
+            network_generator="swmm/osm_network.py", elevation_source="Copernicus GLO-30 via CityTwin (ground-corrected, local 10th percentile)",
+            build_params=dict(network="osm", design_mm_hr=a.design_mm_hr, citytwin=Path(a.citytwin).name,
+                              osm_json=Path(a.osm_json).name, n_outfalls=net.meta["n_outfalls"]),
+            city=net.meta["city"], origin_lonlat=net.meta["origin_lonlat"], m_per_deg=net.meta["m_per_deg"])
+    else:
+        g["metadata"].update(
+            **common, display_name="Synthetic storm-drain network (SWMM ground truth)", data_source="synthetic",
+            coords_are_local=True,
+            layout="synthetic planar grid (metres) mapped to lat/lon around an arbitrary origin; NOT a real place",
+            network_generator="swmm/network.py",
+            build_params=dict(grid=a.grid, seed=a.net_seed, design_mm_hr=a.design_mm_hr), elevation_source="synthetic invert elevations")
     gio.save_graph(out / "graph", g)
     np.savez_compressed(out / "extra.npz", **extra)
     back = gio.load_graph(out / "graph")       # validate round trip
     assert back["node_features"].shape[0] == N
+
+
+_W: dict = {}
+
+
+def _init_worker(net, T):
+    _W.update(net=net, T=T, wd=tempfile.mkdtemp(prefix="fs_swmm_w_"))
+
+
+def _run_one(r):
+    return run_event(_W["net"], r, _W["T"], workdir=_W["wd"])
 
 
 def assign_splits(rng, total_mm, S, frac=(0.70, 0.15, 0.15), n_extrap_frac=0.07):
@@ -170,9 +199,23 @@ def main():
     ap.add_argument("--results", default=str(ROOT / "results" / "swmm_dataset.json"))
     ap.add_argument("--graph-only", action="store_true", help="only (re)write graph.npz/json + extra.npz")
     ap.add_argument("--no-write", action="store_true", help="pilot: run + check, write nothing")
+    ap.add_argument("--network", choices=("synth", "osm"), default="synth")
+    ap.add_argument("--display-name", default="Navi Mumbai (Vashi to Nerul)")
+    ap.add_argument("--citytwin", default=str(ROOT.parent / "citytwin" / "out" / "navi_mumbai"), help="CityTwin build dir")
+    ap.add_argument("--osm-json", default=str(ROOT / "data" / "osm" / "navi_mumbai_drainage.json"))
+    ap.add_argument("--buildings", default=str(ROOT.parent / "citytwin" / "cache" / "navi_mumbai" / "overture_buildings.parquet"))
+    ap.add_argument("--workers", type=int, default=1, help="parallel SWMM processes (same results, storms drawn first)")
     a = ap.parse_args()
-
-    net = build_network(grid=a.grid, seed=a.net_seed, design_mm_hr=a.design_mm_hr)
+    if a.network == "osm":
+        from swmm.osm_network import build_osm_network
+        if a.design_mm_hr == 60.0:
+            a.design_mm_hr = 50.0
+        if a.results == str(ROOT / "results" / "swmm_dataset.json"):
+            a.results = str(ROOT / "results" / f"swmm_dataset_{a.name}.json")
+        net = build_osm_network(Path(a.citytwin), Path(a.osm_json), Path(a.buildings), design_mm_hr=a.design_mm_hr,
+                                min_slope=0.0005)
+    else:
+        net = build_network(grid=a.grid, seed=a.net_seed, design_mm_hr=a.design_mm_hr)
     N, E, T, S = len(net.node_ids), len(net.links), a.T, a.events
     print(f"network: {N} nodes, {E} conduits ({net.meta['n_loops']} loop conduits); events={S}, T={T}x{STEP_MIN}min")
     if a.graph_only:
@@ -194,10 +237,16 @@ def main():
     nonout = ~net.is_outfall
 
     t_start = time.perf_counter()
-    with tempfile.TemporaryDirectory(prefix="fs_swmm_") as wd:
-        for s in range(S):
-            r, meta = sample_storm(rng, T)
-            res = run_event(net, r, T, workdir=wd)
+    storms = [sample_storm(rng, T) for _ in range(S)]       # same rng stream as the old serial loop
+    if a.workers > 1:
+        from concurrent.futures import ProcessPoolExecutor
+        pool = ProcessPoolExecutor(a.workers, initializer=_init_worker, initargs=(net, T))
+        results = pool.map(_run_one, [r for r, _ in storms], chunksize=1)
+    else:
+        _init_worker(net, T)
+        results = map(_run_one, [r for r, _ in storms])
+    with tempfile.TemporaryDirectory(prefix="fs_swmm_") as wd:  # kept for the serial path's old behaviour
+        for s, ((r, meta), res) in enumerate(zip(storms, results)):
             if res["steps"] < T:
                 raise RuntimeError(f"event {s}: solver produced {res['steps']} < {T} steps")
             fd = np.maximum(res["depth"] - net.max_depth[None, :], 0.0)
@@ -261,18 +310,24 @@ def main():
                           min=float(np.min(x)), max=float(np.max(x)))
     res = dict(
         n_events=S, n_nodes=N, n_edges=E, n_loop_conduits=net.meta["n_loops"], T_steps=T, step_min=STEP_MIN,
-        network_source="SYNTHETIC: generated by swmm/network.py (jittered 16x16 grid, dendritic collector tree + "
-                       "loop conduits, circular pipes sized with Manning for a ~%g mm/h rational-method design "
-                       "storm, 1 free outfall). No EPA example or real city network was used: the EPA/pyswmm "
-                       "example .inp files available offline have <=~20 nodes." % a.design_mm_hr,
-        flood_definition=f"node flood depth (ponded depth above rim, SWMM ALLOW_PONDING with 400 m2 ponded area) > {FLOOD_EPS_M} m; outfall excluded",
+        network_source=(("APPROXIMATE network for a real area, inferred by swmm/osm_network.py: drains along OSM main "
+                         "roads and waterways, levels from the Copernicus DEM (CityTwin), %d outfalls at the creek / low "
+                         "ground, pipes and open channels sized for an assumed %g mm/h design storm. NOT the real "
+                         "drainage system; no tide, ponds, pumps or real pipe data." % (net.meta["n_outfalls"], a.design_mm_hr))
+                        if a.network == "osm" else
+                        "SYNTHETIC: generated by swmm/network.py (jittered 16x16 grid, dendritic collector tree + "
+                        "loop conduits, circular pipes sized with Manning for a ~%g mm/h rational-method design "
+                        "storm, 1 free outfall). No EPA example or real city network was used: the EPA/pyswmm "
+                        "example .inp files available offline have <=~20 nodes." % a.design_mm_hr),
+        flood_definition=(f"node flood depth (ponded depth above rim, SWMM ALLOW_PONDING; ponded area "
+                          f"{'3% of the node catchment, 400-5000 m2' if a.network == 'osm' else '400 m2'}) > {FLOOD_EPS_M} m; outfall excluded"),
         flooded_fraction_node_timesteps=flooded_frac,
         events_with_any_flooding=int(ev_flooded.sum()),
         max_flood_depth_m=float(fdepth.max()),
         continuity_error_routing_pct=dict(mean_abs=float(abs_cont.mean()), max_abs=float(abs_cont.max()), mean_signed=float(cont_f.mean())),
         continuity_error_runoff_pct=dict(mean_abs=float(np.abs(cont_r).mean()), max_abs=float(np.abs(cont_r).max())),
         solver_wall_s_per_event=q(wall),
-        solver_wall_definition="perf_counter: model open/parse/init + all solver steps + close; excludes .inp writing, Python result extraction, report/continuity parsing; single-threaded; events run serially",
+        solver_wall_definition="perf_counter: model open/parse/init + all solver steps + close; excludes .inp writing, Python result extraction, report/continuity parsing; single-threaded per event; workers=%d parallel processes" % a.workers,
         total_generation_wall_s=total_s,
         split_counts=dict(train=int((split == 0).sum()), val=int((split == 1).sum()), test=int((split == 2).sum()),
                           test_extrapolation=int(extrap.sum())),

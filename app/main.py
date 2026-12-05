@@ -62,6 +62,14 @@ async def lifespan(app: FastAPI):
 
     from app.api.graph_store import load_all_graphs
     app.state.graphs = await asyncio.to_thread(load_all_graphs, config.GRAPH_DIR)
+    app.state.city_models = {}
+    for ck in sorted(config.GRAPH_DIR.glob("*.model.pt")):      # per-city checkpoints: <city>.model.pt
+        try:
+            from app.models.gnn import load_model
+            app.state.city_models[ck.name[:-len(".model.pt")].lower()] = await asyncio.to_thread(load_model, str(ck))
+            logger.success(f"City model loaded: {ck.name}")
+        except Exception as exc:  # noqa: BLE001
+            logger.error(f"City model {ck.name} failed to load: {type(exc).__name__}: {exc}")
     if not app.state.graphs:
         logger.warning("No city graphs loaded; /readyz will report not ready.")
 
@@ -128,6 +136,7 @@ def create_app(*, load_resources: bool = True) -> FastAPI:
         openapi_url="/openapi.json" if config.ENABLE_DOCS else None,
     )
     app.state.model = None
+    app.state.city_models = {}
     app.state.graphs = {}
     app.state.supabase = None
     app.state.limiter = limiter

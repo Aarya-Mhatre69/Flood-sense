@@ -140,7 +140,7 @@ def write_inp(net: SynthNetwork, path, rain_mm_hr: np.ndarray, step_min: int = 5
               sim_minutes: int = 480, routing_step_s: int = 10, ponded_area: float = 400.0):
     """Write a complete SWMM 5 .inp (CMS units, dynamic wave) with an inline rain series."""
     T = len(rain_mm_hr)
-    L = ["[TITLE]", "FloodSense synthetic drainage network", "",
+    L = ["[TITLE]", net.meta.get("title", "FloodSense synthetic drainage network"), "",
          "[OPTIONS]", "FLOW_UNITS CMS", "INFILTRATION HORTON", "FLOW_ROUTING DYNWAVE",
          "LINK_OFFSETS DEPTH", "START_DATE 01/01/2020", "START_TIME 00:00:00",
          "REPORT_START_DATE 01/01/2020", "REPORT_START_TIME 00:00:00",
@@ -171,7 +171,8 @@ def write_inp(net: SynthNetwork, path, rain_mm_hr: np.ndarray, step_min: int = 5
     L += ["", "[JUNCTIONS]", ";;Name Invert MaxDepth InitDepth SurDepth Aponded"]
     for i, nid in enumerate(net.node_ids):
         if not net.is_outfall[i]:
-            L.append(f"{nid} {net.invert[i]:.4f} {net.max_depth[i]:.4f} 0 0 {ponded_area}")
+            pa = net.meta["ponded_area_m2"][i] if "ponded_area_m2" in net.meta else ponded_area
+            L.append(f"{nid} {net.invert[i]:.4f} {net.max_depth[i]:.4f} 0 0 {pa:.1f}")
     L += ["", "[OUTFALLS]", ";;Name Invert Type Gate"]
     for i, nid in enumerate(net.node_ids):
         if net.is_outfall[i]:
@@ -181,7 +182,10 @@ def write_inp(net: SynthNetwork, path, rain_mm_hr: np.ndarray, step_min: int = 5
         L.append(f"{k['id']} {net.node_ids[k['frm']]} {net.node_ids[k['to']]} {k['length']:.3f} {k['n']} 0 0 0 0")
     L += ["", "[XSECTIONS]", ";;Link Shape Geom1 Geom2 Geom3 Geom4 Barrels"]
     for k in net.links:
-        L.append(f"{k['id']} CIRCULAR {k['diam']:.2f} 0 0 0 1")
+        if k.get("shape") == "RECT_OPEN":
+            L.append(f"{k['id']} RECT_OPEN {k['geom1']:.2f} {k['geom2']:.2f} 0 0 1")
+        else:
+            L.append(f"{k['id']} CIRCULAR {k['diam']:.2f} 0 0 0 1")
     L += ["", "[TIMESERIES]"]
     for t in range(T):
         tm = t * step_min

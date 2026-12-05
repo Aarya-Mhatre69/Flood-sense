@@ -10,7 +10,7 @@ from fastapi import APIRouter, Query, Request
 
 from app.api import history
 from app.api.city_meta import get_city_meta
-from app.api.deps import get_bundle
+from app.api.deps import get_bundle, model_for
 from app.api.graph_store import GraphBundle
 from app.api.inference import model_status
 from app.api.schemas import CityInfo, GraphNode, GraphResponse, HistoryRow
@@ -36,14 +36,13 @@ def _city_info(bundle: GraphBundle, model) -> CityInfo:
 
 @router.get("/cities", response_model=list[CityInfo])
 def list_cities(request: Request):
-    model = getattr(request.app.state, "model", None)
-    return [_city_info(b, model) for b in request.app.state.graphs.values()]
+    return [_city_info(b, model_for(request.app.state, b.city)) for b in request.app.state.graphs.values()]
 
 
 @router.get("/cities/{city_name}", response_model=CityInfo)
 def get_city(city_name: str, request: Request):
-    return _city_info(get_bundle(request, city_name.lower()),
-                      getattr(request.app.state, "model", None))
+    b = get_bundle(request, city_name.lower())
+    return _city_info(b, model_for(request.app.state, b.city))
 
 
 @router.get("/cities/{city_name}/graph", response_model=GraphResponse)

@@ -1,5 +1,6 @@
 {
-  "date": "2026-12-06T01:58:47+05:30",
+  "date": "2026-12-06T02:21:13+05:30",
+  "network": "synthnet",
   "served": "data/graph/model_weights.pt",
   "source": "data/graph/model_weights_gnn.pt",
   "rule": "1. Required: beats every simple baseline on every test score (results/eval.json, 3-seed means).\n  2. Required: passes the startup rain-response gate (no flooding when dry, risk rises with rain).\n  3. Among the rest, most wins over the other candidate on five scores: test head RMSE, flow NSE, flood F1,\n     flood PR-AUC (results/eval.json) and flood/no-flood agreement with real SWMM under steady rain of 0-50 mm/h\n     (results/steady_rain_check.json; above 50 mm/h for 8 h both are far outside training).\n     A tie keeps the cheaper model (node_mlp).",

@@ -20,9 +20,25 @@ def get_bundle(request: Request, city: str) -> GraphBundle:
 _WARM_LOCK = threading.Lock()
 
 
-def get_model(request: Request):
-    model = getattr(request.app.state, "model", None)
+def model_for(state, city: str):
+    """The model that may answer for `city`: its own checkpoint (data/graph/<city>.model.pt) if there is one,
+    else the default model, but only if that was trained on this city's network (checkpoint metrics.network;
+    a model without that field is not restricted). A model trained on another network is never used."""
+    own = (getattr(state, "city_models", None) or {}).get(city)
+    if own is not None:
+        return own
+    model = getattr(state, "model", None)
     if model is None:
+        return None
+    net = (getattr(model, "metrics", None) or {}).get("network") if isinstance(getattr(model, "metrics", None), dict) else None
+    return model if net in (None, city) else None
+
+
+def get_model(request: Request, city: str | None = None):
+    model = model_for(request.app.state, city) if city is not None else getattr(request.app.state, "model", None)
+    if model is None:
+        if city is not None and getattr(request.app.state, "model", None) is not None:
+            raise HTTPException(status_code=503, detail=f"No model has been trained for '{city}' yet.")
         raise HTTPException(status_code=503, detail="Model not loaded.")
     # Safety net: if the lifespan did not call warm_up_app (it should, at startup), do it once
     # on first use so the compatibility check, static cache and sanity gate still apply.
@@ -47,11 +63,12 @@ def warm_up_app(app) -> dict:
 
     configure_threads()
     app.state.warmed = True
-    model = getattr(app.state, "model", None)
     report: dict = {}
-    if model is None:
-        return report
     for city, bundle in list((getattr(app.state, "graphs", {}) or {}).items()):
+        model = model_for(app.state, city)
+        if model is None:
+            report[city] = "no model for this city"
+            continue
         try:
             report[city] = warmup(model, bundle, batch_sizes=(1, max(1, int(SCENARIO_BATCH_SIZE))))
             logger.info(f"Warm-up '{city}': {report[city]['warmup_ms']} ms, "
