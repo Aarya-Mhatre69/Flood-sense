@@ -1,12 +1,11 @@
 """
 Train the node-MLP baseline and export it as a servable checkpoint (``arch: node_mlp``).
 
-Why: results/eval.json shows the per-node MLP beats the GNN (and ridge / node-mean / dry-state)
-on held-out events, so it is the model the API should serve.  The GNN stays available as a
-research artefact (``MODEL_PATH=data/graph/model_weights_gnn.pt``).
+This writes the MLP *candidate* (data/graph/model_weights_mlp.pt). Which candidate the API serves
+(data/graph/model_weights.pt) is decided by ``python -m training.select_serving``.
 
     python -m training.export_serving --net synthnet --seed 0 --threads 3
-        [--out data/graph/model_weights.pt]
+        [--out data/graph/model_weights_mlp.pt]   # then: python -m training.select_serving
 
 ``metrics.beats_baselines`` is NOT hand-set: ``beats_baselines()`` recomputes it from
 results/eval.json (3-seed mean of the MLP vs dry_state / node_mean / ridge on head RMSE,
@@ -98,8 +97,8 @@ def main() -> None:
     ap.add_argument("--mlp-steps", type=int, default=3000)
     ap.add_argument("--threads", type=int, default=3)
     ap.add_argument("--eval-json", default=str(ROOT / "results" / "eval.json"))
-    ap.add_argument("--out", default=str(MODEL_PATH))
-    ap.add_argument("--report", default=str(ROOT / "results" / "serving_model.json"))
+    ap.add_argument("--out", default=str(Path(MODEL_PATH).with_name("model_weights_mlp.pt")))
+    ap.add_argument("--report", default=str(ROOT / "results" / "serving_mlp.json"))
     a = ap.parse_args()
     torch.set_num_threads(a.threads)
 

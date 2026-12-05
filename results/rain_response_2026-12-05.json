@@ -2,8 +2,8 @@
   "date": "2026-12-05",
   "what": "Startup rain-response gate (app.api.inference.warmup -> rain_response, constant rain for 12 h) on the synthnet graph",
   "levels_mm_hr": [0, 10, 25, 50, 100, 200],
-  "served_node_mlp": { "checkpoint": "data/graph/model_weights.pt", "status": "validated", "flooded_nodes": [0, 0, 216, 256, 256, 256], "mean_risk": [0.0, 0.0002, 0.5489, 0.9953, 0.9961, 1.0] },
-  "gnn_40ep_seed2": { "checkpoint": "data/graph/model_weights_gnn.pt", "status_if_served": "validated", "flooded_nodes": [0, 0, 0, 257, 257, 257], "mean_risk": [0.0, 0.0, 0.0003, 0.9947, 0.9999, 0.9999] },
+  "node_mlp_candidate": { "checkpoint": "data/graph/model_weights_mlp.pt", "status": "validated", "flooded_nodes": [0, 0, 216, 256, 256, 256], "mean_risk": [0.0, 0.0002, 0.5489, 0.9953, 0.9961, 1.0] },
+  "gnn_40ep_seed2_served": { "checkpoint": "data/graph/model_weights_gnn.pt", "status": "validated", "flooded_nodes": [0, 0, 0, 257, 257, 257], "mean_risk": [0.0, 0.0, 0.0003, 0.9947, 0.9999, 0.9999] },
   "n_nodes": 257,
   "note": "Both pass the gate (no flooding when dry, more flooding with more rain). They disagree strongly at 25 mm/h; neither is checked against SWMM for constant rain."
 }

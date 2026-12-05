@@ -15,11 +15,11 @@ file is working state for future sessions.
   F1 0.93; ridge 0.76 / 0.76 / 0.90; GNN (hidden 32, 3 layers, 52,468 params, 40 epochs, 3 seeds) 0.45 / 0.88 / 0.95
   (PR-AUC 0.99). The GNN beats every baseline and beats the MLP on head, F1 and PR-AUC, but not on flow NSE, so it is
   not served (rule: win on every criterion). 7-epoch runs: `results/parts_gnn7/`.
-- **Served model**: node MLP (`arch: node_mlp`, `app/models/node_mlp.py`), exported by `python -m
-  training.export_serving` to `data/graph/model_weights.pt`; `beats_baselines: true` is computed from
-  `results/eval.json` (`results/serving_model.json`). The GNN checkpoint is `data/graph/model_weights_gnn.pt`
-  (seed 2, picked on val loss; `MODEL_PATH` to serve it; metadata `beats_baselines: true`, `beats_node_mlp: false`,
-  so it reports `validated`; passes the rain-response gate).
+- **Served model**: GNN (40 epochs, seed 2), chosen by `python -m training.select_serving` (rule and evidence in
+  `results/serving_model.json`: beat all baselines, pass the rain gate, then most wins on head / NSE / F1 / PR-AUC /
+  steady-rain agreement with SWMM; GNN 4 of 5). Installed as `data/graph/model_weights.pt`; candidates are
+  `model_weights_gnn.pt` and `model_weights_mlp.pt` (`training.export_serving`). Steady rain vs SWMM:
+  `results/steady_rain_check.json` (MLP false-floods at 20-30 mm/h). API latency 251 ms median (`results/serving_latency.json`).
 - **Train == serve** (`tests/test_serving_contract.py`): raw features (no min-max in `graph_store`), hourly rain
   resampled to 20-min steps / 24-step window by `inference.to_model_steps`, served output equals the evaluation path,
   head >= invert, rain response monotone through the API (0 mm/hr -> 0 flooded nodes).

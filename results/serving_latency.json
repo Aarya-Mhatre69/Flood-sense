@@ -126,6 +126,66 @@
           "max_flood_depth_m": 8.392
         }
       }
+    },
+    "gnn_served": {
+      "label": "gnn_served",
+      "note": "GNN 40 ep seed 2 selected by training.select_serving; laptop otherwise idle",
+      "nodes": 257,
+      "model_status": "validated",
+      "model_class": "FloodGNN",
+      "torch_threads": 2,
+      "n_calls": 30,
+      "cold_first_call_ms": 261.4,
+      "http_wall_ms": {
+        "median": 251.1,
+        "p95": 445.5,
+        "min": 176.9,
+        "max": 510.8
+      },
+      "inference_ms_reported": {
+        "median": 239.5,
+        "p95": 433.1,
+        "min": 167.8,
+        "max": 491.2
+      },
+      "rain_sweep_manual_constant": {
+        "0": {
+          "flooded_nodes": 0,
+          "max_flood_risk": 0.0001,
+          "mean_risk": 0.0,
+          "max_flood_depth_m": 0.0
+        },
+        "10": {
+          "flooded_nodes": 0,
+          "max_flood_risk": 0.0002,
+          "mean_risk": 0.0,
+          "max_flood_depth_m": 0.0
+        },
+        "25": {
+          "flooded_nodes": 0,
+          "max_flood_risk": 0.007,
+          "mean_risk": 0.0003,
+          "max_flood_depth_m": 0.0
+        },
+        "50": {
+          "flooded_nodes": 257,
+          "max_flood_risk": 1.0,
+          "mean_risk": 0.9947,
+          "max_flood_depth_m": 2.143
+        },
+        "100": {
+          "flooded_nodes": 257,
+          "max_flood_risk": 1.0,
+          "mean_risk": 1.0,
+          "max_flood_depth_m": 2.318
+        },
+        "200": {
+          "flooded_nodes": 257,
+          "max_flood_risk": 1.0,
+          "mean_risk": 0.9999,
+          "max_flood_depth_m": 2.216
+        }
+      }
     }
   }
 }

@@ -48,8 +48,8 @@ in training). Lower "head error" is better; higher NSE / F1 / PR-AUC is better (
 
 | Model | Water-level error (m) | Flow NSE | Flood F1 | Flood PR-AUC |
 |---|---|---|---|---|
-| **Simple per-manhole network (MLP), 3 seeds: this is what the API serves** | 0.50 | **0.92** | 0.93 | 0.986 |
-| Graph neural network (GNN), 3 seeds x 40 epochs | **0.45** (±0.06) | 0.88 (±0.05) | **0.95** | **0.992** |
+| **Graph neural network (GNN), 3 seeds x 40 epochs: this is what the API serves** | **0.45** (±0.06) | 0.88 (±0.05) | **0.95** | **0.992** |
+| Simple per-manhole network (MLP), 3 seeds | 0.50 | **0.92** | 0.93 | 0.986 |
 | Ridge regression (a straight-line baseline) | 0.76 | 0.76 | 0.90 | 0.98 |
 | Wider GNN (64 wide, 4 layers), 1 seed x 40 epochs | 1.26 | 0.56 | 0.76 | 0.76 |
 | GNN with message passing off, 1 seed x 7 epochs | 1.85 | 0.16 | 0.79 | 0.85 |
@@ -57,19 +57,19 @@ in training). Lower "head error" is better; higher NSE / F1 / PR-AUC is better (
 | "Rain changes nothing" | 2.17 | -0.10 | 0.00 | 0.32 |
 
 What this means, plainly:
-* Trained properly (40 epochs, 3 seeds), the **graph neural network is now the most accurate on water level and flood
-  detection**, but the simple network is still better on pipe flow (NSE 0.92 vs 0.88) and gives steadier results across
-  seeds (the GNN seeds range from 0.40 to 0.53 m water-level error).
-* Our rule is that a model is served only if it wins on **every** score. The GNN does not, so the API keeps serving the
-  simple network (`data/graph/model_weights.pt`). The best GNN seed (picked on tuning data, not test) is saved as
-  `model_weights_gnn.pt`; it passes the startup rain check and can be served with `MODEL_PATH` (it is then labelled `validated`).
+* Trained properly (40 epochs, 3 seeds), the **graph neural network is the most accurate on water level and flood
+  detection**. The simple network is still better on pipe flow (NSE 0.92 vs 0.88) and steadier across seeds (GNN seeds
+  range from 0.40 to 0.53 m water-level error).
+* Under **steady rain**, checked against real SWMM, the GNN is right and the simple network is not: SWMM floods nothing up
+  to 30 mm/h; the GNN agrees, the simple network raises false floods from 20 mm/h (details under "Known gaps").
+* **Which model is served is decided by a script, not by hand** (`python -m training.select_serving`, result in
+  `results/serving_model.json`). Both must beat every baseline and pass the startup rain check; then the one that wins more
+  of five scores (the four above plus steady-rain agreement with SWMM) is served. The GNN wins 4 of 5, so
+  `data/graph/model_weights.pt` is the best GNN seed (picked on tuning data, not test). The simple network stays available
+  as `model_weights_mlp.pt` (`MODEL_PATH` to serve it).
 * The earlier "GNN loses to everything" result came from 7 epochs of training; those runs are kept in `results/parts_gnn7/`.
-* The simple network looks at each manhole on its own. It has learned this one network; it will **not** work on a new city
-  without retraining.
+* Both models have learned this one network; neither will work on a new city without retraining.
 
-How the served model reacts to steady rain for 8 hours (`results/serving_latency.json`): 0 mm/h → 0 of 257 manholes
-flood; 10 → 0; 25 → 216; 50 → 256. Training storms peaked at 200 mm/h with realistic shapes, so very heavy steady rain is
-outside what it learned (it predicts 8 m of water at 200 mm/h, which is not physical).
 
 Fine print: the share of flooded manholes differs between the training (~10%), tuning (~7%) and test (~32%) storms, so
 flood scores are not comparable across those sets. The dataset counts "flooded" above 0.001 m; scoring and the API use 0.01 m.
@@ -81,10 +81,11 @@ flood scores are not comparable across those sets. The dataset counts "flooded" 
 | | Typical time |
 |---|---|
 | SWMM, one 8-hour storm | 1.97 s |
-| API prediction now (simple network) | 63 ms (slowest 5%: 75 ms) |
-| API prediction before the fixes (GNN) | 2.13 s |
+| API prediction now (GNN) | 251 ms (slowest 5%: 446 ms) |
+| API prediction with the simple network | 63 ms (slowest 5%: 75 ms) |
+| API prediction before the serving fixes (old GNN) | 2.13 s |
 
-The API times were measured on a laptop while another job was running, so treat them as rough. A surrogate model only
+The API times are from `results/serving_latency.json` on a laptop (the simple-network run had another job running), so treat them as rough. A surrogate model only
 pays off on much bigger networks, which we have not tested. (Earlier drafts claimed "700x faster"; that was never measured
 and has been removed.)
 
@@ -135,14 +136,19 @@ Rebuilding the results is slow and needs `pyswmm`:
 ```bash
 python scripts/gen_swmm_dataset.py --help
 python -m training.evaluate --net synthnet --job baselines   # then gnn:gnn:0..2 --epochs 40, mlp:0..2, --merge --epochs 40
-python -m training.export_serving --net synthnet
+python -m training.export_serving --net synthnet               # MLP candidate
+python scripts/steady_rain_check.py                             # steady rain vs SWMM
+python -m training.select_serving                               # picks and installs the served model
 python -m training.bench_serving --label after
 ```
 
 ## Known gaps
 * No real drainage data. The network and storms are synthetic; the "truth" is SWMM, not observed floods.
-* The GNN and the simple network disagree a lot on steady rain (at 25 mm/h for 12 h: 0 vs 216 of 257 manholes flood; `results/rain_response_2026-12-05.json`).
-  Neither has been checked against SWMM for steady rain, only for the 400 storm shapes.
+* Steady rain is outside what the models were trained on (shaped storms). Checked against real SWMM
+  (`python scripts/steady_rain_check.py`, `results/steady_rain_check.json`, 8 h of constant rain): SWMM floods nothing up
+  to 30 mm/h and 164 of 257 manholes at 40 mm/h. The served GNN gets this right (0 flooded up to 30 mm/h); the simple
+  network raises false floods from 20 mm/h (143 at 20, 248 at 30), which is why it is no longer served. Above 75 mm/h for 8 h both badly underestimate
+  SWMM's ponded depths (7 to 37 m, outside the training range).
 * Live rain comes from Open-Meteo, but the models were trained on invented design storms.
 * Use `numpy<2` with `torch 2.3` (the old torch/numpy bridge is broken; see `app/models/tensor_compat.py`).
 * Not yet run for real: database migrations on Postgres, a live deployment.
