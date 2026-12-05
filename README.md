@@ -93,6 +93,12 @@ uvicorn app.main:app --reload         # API on http://localhost:8000 (needs data
 cd dashboard && npm install && npm run dev
 ```
 
+Everything at once (API + dashboard + the CityTwin 3D view, each in its own window; needs `../citytwin` next to this folder):
+```powershell
+powershell -ExecutionPolicy Bypass -File scriptsun_all.ps1
+```
+Then follow [`docs/TESTING.md`](docs/TESTING.md).
+
 With Docker (the image does not include the model files, so mount them):
 ```bash
 docker build -t floodsense-api .

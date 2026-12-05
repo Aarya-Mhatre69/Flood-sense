@@ -96,8 +96,14 @@ Done: Pydantic models + validators (labels, shapes, finite, depth >= 0, one geom
 (`citytwin/web/src/contract/floodresult.ts`, `web/tests/floodresult.test.ts`), checked in the browser on the real Navi Mumbai sim
 (validates; mass-balance error 0.0001 % after 1 h of cloudburst).
 
-Not done: TS types are hand-written (kept in step by the shared fixtures, not generated); the twin does not yet *render* an external
-FloodResult (`FloodSource` interface: local-sim / api / file); SWMM replay exporter; time series from the API (model gives one step).
+The twin renders external FloodResults (`web/src/sim/source.ts`, "Data source" box in the flood panel): open a file, ask the
+FloodSense API (`/api` proxied to the API, so CSP stays `connect-src 'self'`), save the water on screen, go back to the live sim.
+Grids are resampled onto the sim grid and loaded into the solver (Play continues from them, relabelled as a scenario); nodes become
+depth-coloured columns. Results for another city are refused (`placementError`): today the API only has `synthnet`, so asking it
+for `navi_mumbai` shows an explanation, not water. Checked in the browser: export -> reload is exact (same flooded count and max depth).
+
+Not done: TS types are hand-written (kept in step by the shared fixtures, not generated); SWMM replay exporter; time series
+from the API (model gives one step); a real drainage network for Navi Mumbai, which is what would make the API source show water.
 
 ## Open questions
 * Where the schema lives long-term: in `floodsense`, or a tiny shared `contracts` package both repos depend on.
