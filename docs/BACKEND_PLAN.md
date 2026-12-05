@@ -69,3 +69,18 @@ equal-accuracy framing, warm-up excluded, batch=1 and batched). Integrate C+A en
 - G4: Docker image builds slim CPU torch; compose valid; CI runs tests.
 - G5: every README number maps to a `results/*.json` field; critic re-audit finds no
   critical items.
+
+## Serving contract (train == serve), moved from README
+* **Features** go to the model raw (SI units), as in training; the checkpoint owns its standardisation
+  (`x_mean/x_std/x_log` buffers). `app/api/graph_store.py` does not normalise.
+* **Time axis.** Trained on 20-minute steps, T = 24 (8 h). The API receives hourly rain and resamples it in one place,
+  `app.api.inference.to_model_steps`: each hourly value is held over three 20-minute steps (volume preserving), the last
+  24 steps are kept, shorter windows are left-padded with 0. Step and window come from the checkpoint's `serving` entry.
+* **Checkpoint format** (`app/models/gnn.py: save_checkpoint / load_model`, loaded with `weights_only=True`): `arch`
+  (`gnn` | `node_mlp`), `state_dict`, `config`, `rain_scale`, `metrics` (incl. `beats_baselines`), `data_hash`,
+  `serving` (`dt_minutes`, `seq_len`), `extra`. Old checkpoints without `arch`/`serving` load as `gnn`, 20 min / 24 steps.
+* **Status** (`model_status`): `unavailable`, `failed_sanity` (dry weather floods, or risk does not rise with rain; checked at
+  startup), `underperforms_baseline`, `unvalidated`, `validated` (needs `metrics.beats_baselines`, computed from `results/eval.json`).
+* **Threads / warm-up.** `TORCH_THREADS` (default `min(2, cores)`); `app.api.deps.warm_up_app` validates the checkpoint against
+  every graph, caches static encodings and runs the sanity check.
+* Regression tests: `tests/test_serving_contract.py`, `tests/test_floodresult.py`.

@@ -524,9 +524,6 @@
     "schema": {
       "const": "floodresult/1",
       "default": "floodresult/1",
-      "enum": [
-        "floodresult/1"
-      ],
       "title": "Schema",
       "type": "string"
     },
