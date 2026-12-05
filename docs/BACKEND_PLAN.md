@@ -21,11 +21,17 @@ network (and/or a generated synthetic network) with many synthetic design storms
 proves the *method*. Mumbai/Navi Mumbai stays "topology-only demo" until real data exists.
 
 ## Contracts (all workstreams must obey)
-**Model** (`app/models/gnn.py`) — `load_model(path)` reads architecture from the checkpoint
-(`{"state_dict","config","rain_scale","metrics","data_hash"}`, loaded with `weights_only=True`).
-`forward(data, rainfall_seq[T,N,1] mm/hr) -> {"hydraulic_head":(N,1) m, "flood_depth":(N,1) m>=0,
-"flood_risk":(N,1) in [0,1], "edge_flow":(E,1) m3/s}`. Helper `node_flow_ls(edge_flow, edge_index, N)`
-(outflow scattered to nodes, L/s). Temporal state is a registered submodule (no function attrs).
+**Model** (`app/models/gnn.py`, `app/models/node_mlp.py`) - `load_model(path)` picks the architecture
+from the checkpoint (`{"arch","state_dict","config","rain_scale","metrics","data_hash","serving","extra"}`,
+loaded with `weights_only=True`; `arch` is `gnn` or `node_mlp`, missing = `gnn`; `serving` =
+`{"dt_minutes": 20, "seq_len": 24}` is the time axis the model was trained on; `metrics.beats_baselines`
+drives `model_status`). `forward(data, rainfall_seq[T,N,1] mm/hr, static=None) -> {"hydraulic_head":(N,1) m,
+"flood_depth":(N,1) m>=0, "flood_risk":(N,1) in [0,1], "edge_flow":(E,1) m3/s}` at the last step;
+`run(...)` returns the full sequence; `precompute_static(data)` returns the graph-only encodings that serving
+caches. Inputs are RAW SI features (the model standardises internally). Helper
+`node_flow_ls(edge_flow, edge_index, N)` (outflow scattered to nodes, L/s). Temporal state is a registered
+submodule (no function attrs). Serving resamples hourly rainfall to `serving.dt_minutes` in one adapter
+(`app.api.inference.to_model_steps`).
 **Graph/data I/O** — no pickle. `app/data/graph_io.py`: `save_graph/load_graph` ->
 `data/graph/<city>.npz` (node_features raw SI + stats, edge_index, edge_attr, node_ids, lat, lon,
 elevation_m, max_depth_m) + `<city>.json` metadata (display_name, center, data_source, n_nodes).

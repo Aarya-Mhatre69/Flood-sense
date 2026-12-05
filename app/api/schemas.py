@@ -17,7 +17,7 @@ _CITY_PATTERN = r"^[A-Za-z0-9_\-]{1,64}$"
 
 
 class _Frozen(BaseModel):
-    model_config = ConfigDict(frozen=True)
+    model_config = ConfigDict(frozen=True, protected_namespaces=())
 
 
 # ── Node-level prediction ─────────────────────────────────────────────────────
@@ -55,6 +55,8 @@ class PredictRequest(BaseModel):
         description="Manual constant rainfall. When given it always wins over live data.",
     )
     use_live_data:         bool = True
+    # lat/lon only move the live-rainfall point (within MAX_LIVE_OFFSET_KM of the city's
+    # rainfall location); they are ignored when rainfall_mm_per_hour is given.
 
 
 class PredictResponse(_Frozen):
@@ -124,6 +126,8 @@ class ScenarioResponse(_Frozen):
 # ── Cities / graph ────────────────────────────────────────────────────────────
 
 class CityInfo(BaseModel):
+    model_config = ConfigDict(protected_namespaces=())
+
     name:          str
     display_name:  str
     center_lat:    float
@@ -131,6 +135,11 @@ class CityInfo(BaseModel):
     node_count:    int
     edge_count:    int
     data_source:   str
+    coords_are_local: bool = False     # lat/lon are a local frame, not a real place
+    synthetic:     bool = False
+    live_rainfall_available: bool = True   # False: caller must supply rainfall_mm_per_hour
+    rainfall_lat:  Optional[float] = None  # documented rainfall location, if any
+    rainfall_lon:  Optional[float] = None
     model_loaded:  bool
     model_status:  str
     disclaimer:    str = DISCLAIMER
@@ -164,6 +173,8 @@ class HistoryRow(BaseModel):
 # ── Health ────────────────────────────────────────────────────────────────────
 
 class HealthResponse(BaseModel):
+    model_config = ConfigDict(protected_namespaces=())
+
     status:          str                 # healthy | degraded
     model_loaded:    bool
     model_status:    str

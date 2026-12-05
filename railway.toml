@@ -1,16 +1,19 @@
 # Railway deploy config. Variables to set in the Railway dashboard (never in git):
 #   ENV=production
 #   ARTIFACT_URL + ARTIFACT_SHA256 (or attach a volume at /app/data), optional MODEL_PATH
-#   CORS_ORIGINS (see .env.example)
+#   CORS_ORIGINS (the deployed dashboard origin; localhost-only by default)
+#   TRUST_PROXY=1 (Railway terminates TLS in front of the container)
 #   SUPABASE_URL, SUPABASE_ANON_KEY, SUPABASE_SERVICE_ROLE_KEY (all optional)
+# NOTE: rate limits use in-process memory; numReplicas > 1 multiplies every limit.
 [build]
   builder        = "DOCKERFILE"
   dockerfilePath = "Dockerfile"
 
 [deploy]
   # The Dockerfile CMD binds to $PORT, which Railway injects.
-  healthcheckPath         = "/api/v1/health"
-  healthcheckTimeout      = 60
+  # readyz is 200 only when the model + graph loaded, so a deploy without artifacts is not "healthy".
+  healthcheckPath         = "/api/v1/readyz"
+  healthcheckTimeout      = 180
   restartPolicyType       = "ON_FAILURE"
   restartPolicyMaxRetries = 5
   numReplicas             = 1

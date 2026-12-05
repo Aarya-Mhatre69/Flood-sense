@@ -26,16 +26,17 @@ function CountUp({ value }) {
 
 export function StatsBar({ summary, rainfall, cityName, lastUpdated, dataSource, modelStatus, isStale, ageMs }) {
   const critical = summary?.critical_nodes ?? 0;
+  const alarm = critical > 0 && modelStatus === "validated";
 
   return (
     <div className={`
       flex items-center justify-between px-4 py-2 bg-gray-900 border-b
-      ${critical > 0 ? "border-l-4 border-l-red-500 animate-pulse-border border-gray-700" : "border-gray-700"}
+      ${alarm ? "border-l-4 border-l-red-500 animate-pulse-border border-gray-700" : "border-gray-700"}
     `}>
       {/* Left: city info */}
       <div className="flex items-center gap-3 text-sm text-gray-400">
         <span className="font-semibold text-white capitalize">{cityName}</span>
-        <span className="text-gray-600">|</span>
+        <span className="text-gray-500">|</span>
         {lastUpdated && (
           <span>{lastUpdated.toLocaleTimeString()}</span>
         )}
@@ -60,11 +61,11 @@ export function StatsBar({ summary, rainfall, cityName, lastUpdated, dataSource,
       {/* Center: flood stats */}
       <div className="flex items-center gap-5 text-sm">
         <span className="text-gray-400">
-          Flooded:{" "}
+          Flooded{modelStatus !== "validated" ? " (demo)" : ""}:{" "}
           <span className="text-yellow-400 font-mono">
             <CountUp value={summary?.flooded_nodes ?? 0} />
           </span>
-          <span className="text-gray-600 mx-0.5">/</span>
+          <span className="text-gray-500 mx-0.5">/</span>
           <span className="text-gray-500">{summary?.total_nodes?.toLocaleString() ?? "—"}</span>
         </span>
         <span className="text-gray-400">
@@ -90,7 +91,7 @@ export function StatsBar({ summary, rainfall, cityName, lastUpdated, dataSource,
           </span>
         </span>
         <span>
-          Inference:{" "}
+          Compute:{" "}
           <span className="text-green-400 font-mono">
             {summary?.inference_time_ms?.toFixed(1) ?? "—"}ms
           </span>

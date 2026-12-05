@@ -1,21 +1,25 @@
 /**
- * useFloodData — polls /api/v1/predict every 5 minutes.
- * Exposes provenance (data_source, model_status, degraded) and an outage flag
- * for HTTP 503 / detail.data_source === "unavailable" (never rendered as zero rain).
+ * useFloodData - polls /api/v1/predict every 5 minutes (paused while the tab is hidden).
+ * Pass manualRain (mm/hr) for cities with no real-world rainfall location; otherwise the
+ * API uses live weather. Exposes provenance (data_source, model_status, degraded) and an
+ * outage flag for HTTP 503 / detail.data_source === "unavailable" (never shown as zero rain).
  */
 
 import { useState, useEffect, useCallback, useRef } from "react";
 import axios from "axios";
 import { API_BASE, CONFIG_ERROR } from "../config";
+import { apiErrorMessage } from "../utils/apiError";
 
 const POLL_INTERVAL_MS = 5 * 60 * 1000;
-const STALE_AFTER_MS   = 15 * 60 * 1000; // data older than this is stale
+// The server caches a prediction for 5 min and we poll every 5 min, so a healthy response
+// can be ~10 min old. Anything older than this has missed polls and is stale.
+const STALE_AFTER_MS = 15 * 60 * 1000;
 
-export function useFloodData(cityName = "mumbai") {
-  const [data,        setData]        = useState(null);   // full response
+export function useFloodData(cityName, manualRain = null) {
+  const [data,        setData]        = useState(null);
   const [loading,     setLoading]     = useState(!CONFIG_ERROR);
   const [error,       setError]       = useState(CONFIG_ERROR);
-  const [outage,      setOutage]      = useState(null);   // string when rainfall unavailable
+  const [outage,      setOutage]      = useState(null);
   const [lastFetchOk, setLastFetchOk] = useState(null);
   const [now,         setNow]         = useState(() => Date.now());
   const abortRef = useRef(null);
@@ -25,11 +29,12 @@ export function useFloodData(cityName = "mumbai") {
     abortRef.current?.abort();
     const ctrl = new AbortController();
     abortRef.current = ctrl;
+    setLoading(true);
     try {
-      const resp = await axios.post(`${API_BASE}/api/v1/predict`, {
-        city_name:     cityName,
-        use_live_data: true,
-      }, { timeout: 15000, signal: ctrl.signal });
+      const body = manualRain != null
+        ? { city_name: cityName, rainfall_mm_per_hour: manualRain, use_live_data: false }
+        : { city_name: cityName, use_live_data: true };
+      const resp = await axios.post(`${API_BASE}/api/v1/predict`, body, { timeout: 30000, signal: ctrl.signal });
       if (ctrl.signal.aborted) return;
       setData(resp.data);
       setLastFetchOk(new Date());
@@ -43,26 +48,36 @@ export function useFloodData(cityName = "mumbai") {
         setData(null); // do not keep showing old values as if current
         setError(null);
       } else {
-        const msg = typeof detail === "string" ? detail : detail?.message;
-        setError(msg || err.message || "Failed to fetch predictions");
+        setError(apiErrorMessage(err, "Failed to fetch predictions"));
       }
     } finally {
       if (!ctrl.signal.aborted) setLoading(false);
     }
-  }, [cityName]);
+  }, [cityName, manualRain]);
 
-  const refetch = useCallback(() => {
-    setLoading(true);
-    fetchData();
-  }, [fetchData]);
+  const refetch = useCallback(() => { fetchData(); }, [fetchData]);
 
   useEffect(() => {
     fetchData();
-    const id = setInterval(fetchData, POLL_INTERVAL_MS);
-    return () => { clearInterval(id); abortRef.current?.abort(); };
+    const tick = () => { if (document.visibilityState !== "hidden") fetchData(); };
+    const id = setInterval(tick, POLL_INTERVAL_MS);
+    // Catch up when the tab becomes visible again after missing polls.
+    const onVis = () => {
+      if (document.visibilityState === "visible" && lastRef.current != null
+          && Date.now() - lastRef.current > POLL_INTERVAL_MS) fetchData();
+    };
+    document.addEventListener("visibilitychange", onVis);
+    return () => {
+      clearInterval(id);
+      document.removeEventListener("visibilitychange", onVis);
+      abortRef.current?.abort();
+    };
   }, [fetchData]);
 
-  // tick so data age / staleness re-evaluates without a fetch
+  const lastRef = useRef(null);
+  lastRef.current = lastFetchOk ? lastFetchOk.getTime() : null;
+
+  // tick so data age re-evaluates without a fetch
   useEffect(() => {
     const id = setInterval(() => setNow(Date.now()), 30 * 1000);
     return () => clearInterval(id);
@@ -70,10 +85,10 @@ export function useFloodData(cityName = "mumbai") {
 
   const generatedAt = data?.timestamp ? new Date(data.timestamp) : null;
   const validTime   = data?.rainfall_valid_time ? new Date(data.rainfall_valid_time) : null;
-  // age based on the data itself (rainfall valid time if given, else generation time)
-  const refTime  = validTime || generatedAt;
-  const ageMs    = refTime && !isNaN(refTime) ? now - refTime.getTime() : null;
-  const isStale  = !!data && (!!error || (ageMs != null && ageMs > STALE_AFTER_MS));
+  // Age of the PREDICTION (when it was computed), not of the rainfall hour it used: that hour
+  // can legitimately lie up to 90 min from now.
+  const ageMs   = generatedAt && !isNaN(generatedAt) ? now - generatedAt.getTime() : null;
+  const isStale = !!data && (!!error || (ageMs != null && ageMs > STALE_AFTER_MS));
 
   return {
     predictions:  data?.nodes ?? null,

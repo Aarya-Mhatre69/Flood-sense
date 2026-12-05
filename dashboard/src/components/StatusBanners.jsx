@@ -9,7 +9,7 @@ export function DisclaimerBar({ text }) {
   );
 }
 
-export function ModelStatusBanner({ modelStatus, degraded }) {
+export function ModelStatusBanner({ modelStatus, degraded, synthetic }) {
   const items = [];
   if (modelStatus === "unavailable") {
     items.push("MODEL UNAVAILABLE — no trained model is loaded. Displayed values are not predictions.");
@@ -17,10 +17,12 @@ export function ModelStatusBanner({ modelStatus, degraded }) {
     items.push("UNVALIDATED MODEL — outputs have not been validated against ground truth. Do not rely on them.");
   } else if (modelStatus === "underperforms_baseline") {
     items.push("EXPERIMENTAL MODEL — on held-out SWMM events it is less accurate than simple baselines. Outputs are for demonstration only.");
+  } else if (modelStatus === "failed_sanity") {
+    items.push("MODEL FAILED SANITY CHECKS (e.g. flooding at zero rainfall) — outputs are not meaningful predictions.");
   } else if (modelStatus && modelStatus !== "validated") {
     items.push(`Model status: ${modelStatus}`);
   }
-  items.push("SYNTHETIC NETWORK — nodes shown come from a generated test network, not the real drainage system of the map location.");
+  if (synthetic) items.push("SYNTHETIC NETWORK — nodes come from a generated test network, not a real drainage system.");
   if (degraded) items.push("Results are degraded (partial or fallback inputs).");
   if (items.length === 0) return null;
   return (

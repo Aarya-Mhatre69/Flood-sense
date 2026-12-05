@@ -1,21 +1,52 @@
-import { useState, useEffect } from "react";
+import { lazy, Suspense, useState, useEffect } from "react";
 import axios from "axios";
-import { FloodMap }      from "./components/FloodMap";
+import { SchematicMap }  from "./components/SchematicMap";
+import { RainfallControl } from "./components/RainfallControl";
 import { StatsBar }      from "./components/StatsBar";
 import { AlertBanner }   from "./components/AlertBanner";
-import { ScenarioPanel } from "./components/ScenarioPanel";
-import { RiskTimeline }  from "./components/RiskTimeline";
 import { DisclaimerBar, ModelStatusBanner, OutageBanner } from "./components/StatusBanners";
 import { useFloodData }  from "./hooks/useFloodData";
-import { API_BASE, CONFIG_ERROR } from "./config";
+import { API_BASE, CONFIG_ERROR, MAPBOX_TOKEN } from "./config";
 
-const CITY = "mumbai";
+// Heavy chunks (mapbox-gl, recharts) load on demand.
+const FloodMap      = lazy(() => import("./components/FloodMap").then((m) => ({ default: m.FloodMap })));
+const ScenarioPanel = lazy(() => import("./components/ScenarioPanel").then((m) => ({ default: m.ScenarioPanel })));
+const RiskTimeline  = lazy(() => import("./components/RiskTimeline").then((m) => ({ default: m.RiskTimeline })));
 
+// Pick the city from the API (first registered one, or ?city=<name> if it exists). Never hard-code a place.
 export default function App() {
+  const [cities, setCities] = useState(null);
+  const [cityErr, setCityErr] = useState(null);
+  useEffect(() => {
+    if (CONFIG_ERROR) return;
+    const ctrl = new AbortController();
+    axios.get(`${API_BASE}/api/v1/cities`, { signal: ctrl.signal })
+      .then((r) => setCities(Array.isArray(r.data) ? r.data : []))
+      .catch((e) => { if (!ctrl.signal.aborted) setCityErr(e?.message || "Could not reach the API"); });
+    return () => ctrl.abort();
+  }, []);
+  if (CONFIG_ERROR) return <div role="alert" className="p-6 text-red-300 bg-gray-950 h-screen">{CONFIG_ERROR}</div>;
+  if (cityErr) return <div role="alert" className="p-6 text-orange-200 bg-gray-950 h-screen">API unreachable: {cityErr}</div>;
+  if (!cities) return <div className="p-6 text-gray-400 bg-gray-950 h-screen">Connecting to API...</div>;
+  if (!cities.length) return <div role="alert" className="p-6 text-orange-200 bg-gray-950 h-screen">No cities are registered on the API.</div>;
+  const wanted = new URLSearchParams(window.location.search).get("city");
+  const city = cities.find((c) => c.name === wanted) || cities[0];
+  return <Dashboard key={city.name} CITY={city.name} cityInfo={city} />;
+}
+
+function Dashboard({ CITY, cityInfo }) {
+  // Cities without a real-world rainfall location (synthetic / local-frame networks) take a
+  // manual rainfall; the API refuses live weather for them.
+  const manualOnly = cityInfo.live_rainfall_available === false;
+  const [manualRain, setManualRain] = useState(manualOnly ? 20 : null);
+  const schematic = !!cityInfo.coords_are_local || !MAPBOX_TOKEN;
+  const schematicReason = cityInfo.coords_are_local
+    ? "This network uses a local coordinate frame, so no basemap is shown."
+    : "No Mapbox token is configured, so no basemap is shown.";
   const {
     predictions, summary, rainfall, dataSource, modelStatus, disclaimer, degraded,
     loading, error, outage, lastUpdated, isStale, ageMs, refetch,
-  } = useFloodData(CITY);
+  } = useFloodData(CITY, manualRain);
   const [history, setHistory] = useState([]);
 
   // Prediction history for timeline (server keeps it in memory only)
@@ -25,8 +56,7 @@ export default function App() {
     const fetchHistory = async () => {
       try {
         const resp = await axios.get(`${API_BASE}/api/v1/cities/${CITY}/history`, { signal: ctrl.signal });
-        const d = resp.data;
-        setHistory(Array.isArray(d) ? d : (Array.isArray(d?.history) ? d.history : []));
+        setHistory(Array.isArray(resp.data) ? resp.data : []);
       } catch {
         // history is non-critical
       }
@@ -34,7 +64,7 @@ export default function App() {
     fetchHistory();
     const id = setInterval(fetchHistory, 5 * 60 * 1000);
     return () => { clearInterval(id); ctrl.abort(); };
-  }, []);
+  }, [CITY]);
 
   return (
     <div className="h-screen w-screen bg-gray-950 text-white flex flex-col overflow-hidden">
@@ -47,7 +77,8 @@ export default function App() {
         </div>
       )}
       <OutageBanner message={outage} />
-      <ModelStatusBanner modelStatus={modelStatus} degraded={degraded} />
+      <ModelStatusBanner modelStatus={modelStatus} degraded={degraded} synthetic={!!cityInfo.synthetic} />
+      {manualOnly && <RainfallControl value={manualRain} onCommit={setManualRain} busy={loading} />}
 
       <StatsBar
         summary={summary}
@@ -95,11 +126,17 @@ export default function App() {
           )}
 
           <div className="absolute inset-0">
-            <FloodMap predictions={predictions} />
+            {schematic ? (
+              <SchematicMap city={CITY} predictions={predictions} reason={schematicReason} />
+            ) : (
+              <Suspense fallback={null}>
+                <FloodMap predictions={predictions} center={[cityInfo.center_lon, cityInfo.center_lat]} synthetic={!!cityInfo.synthetic} />
+              </Suspense>
+            )}
           </div>
 
           <div className="absolute bottom-0 left-0 right-0 z-10">
-            <RiskTimeline history={history} />
+            <Suspense fallback={null}><RiskTimeline history={history} /></Suspense>
           </div>
 
           {isStale && predictions && (
@@ -115,7 +152,7 @@ export default function App() {
         </div>
 
         {/* Scenario panel: sits beside the map in the flex row, no overlap */}
-        <ScenarioPanel cityName={CITY} totalNodes={summary?.total_nodes} />
+        <Suspense fallback={null}><ScenarioPanel cityName={CITY} totalNodes={summary?.total_nodes} /></Suspense>
       </div>
     </div>
   );

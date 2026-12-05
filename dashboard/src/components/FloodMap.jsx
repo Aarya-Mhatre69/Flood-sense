@@ -8,7 +8,7 @@
  * Updates via map.getSource().setData() — no React re-render on data change.
  */
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import mapboxgl from "mapbox-gl";
 import "mapbox-gl/dist/mapbox-gl.css";
 import { MAPBOX_RISK_COLOR_EXPRESSION, riskToColor } from "../utils/riskColors";
@@ -16,7 +16,6 @@ import { MAPBOX_TOKEN } from "../config";
 
 mapboxgl.accessToken = MAPBOX_TOKEN;
 
-const MUMBAI_CENTER = [72.877, 19.076];
 const SOURCE_ID     = "flood-nodes";
 
 function predictionsToGeoJSON(predictions) {
@@ -66,9 +65,10 @@ function buildPopup(props) {
   return root;
 }
 
-export function FloodMap({ predictions }) {
+export function FloodMap({ predictions, center, synthetic }) {
   const mapContainerRef = useRef(null);
   const mapRef          = useRef(null);
+  const [mapError, setMapError] = useState(null);
   const predictionsRef  = useRef(predictions);
   predictionsRef.current = predictions;
 
@@ -79,10 +79,11 @@ export function FloodMap({ predictions }) {
     const map = new mapboxgl.Map({
       container: mapContainerRef.current,
       style:     "mapbox://styles/mapbox/dark-v11",
-      center:    MUMBAI_CENTER,
-      zoom:      11,
+      center:    center,
+      zoom:      synthetic ? 14 : 11,
     });
 
+    map.on("error", (e) => setMapError(e?.error?.message || "Map failed to load"));
     map.addControl(new mapboxgl.NavigationControl(), "top-left");
     map.addControl(new mapboxgl.ScaleControl(), "bottom-left");
 
@@ -175,6 +176,11 @@ export function FloodMap({ predictions }) {
   return (
     <div className="relative w-full h-full">
       <div ref={mapContainerRef} className="w-full h-full" />
+      {mapError && (
+        <div role="alert" className="absolute top-3 left-1/2 -translate-x-1/2 z-20 px-3 py-1 rounded bg-red-950 border border-red-700 text-red-200 text-xs">
+          Map error: {mapError}
+        </div>
+      )}
     </div>
   );
 }

@@ -186,7 +186,11 @@ def merge(net, parts: Path, out: Path, model_out: str, a):
         best = min(by["gnn"]["runs"], key=lambda r: r["val_loss"])
         Path(model_out).parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(parts / f"gnn_s{best['seed']}.pt", model_out)
-        result["checkpoint"] = {"path": str(model_out), "variant": "gnn", "seed": best["seed"],
+        try:
+            ck_path = str(Path(model_out).resolve().relative_to(ROOT))
+        except ValueError:
+            ck_path = Path(model_out).name
+        result["checkpoint"] = {"path": ck_path, "variant": "gnn", "seed": best["seed"],
                                 "selected_on": "val_loss (not test)"}
     _write(out, result)
     print(f"wrote {out}")
@@ -209,7 +213,9 @@ def main() -> None:
     ap.add_argument("--threads", type=int, default=3)
     ap.add_argument("--parts-dir", default=str(ROOT / "results" / "parts"))
     ap.add_argument("--out", default=str(ROOT / "results" / "eval.json"))
-    ap.add_argument("--model-out", default=str(MODEL_PATH))
+    ap.add_argument("--model-out", default=str(MODEL_PATH.with_name("model_weights_gnn.pt")),
+                    help="GNN checkpoint copy. NOT the served model_weights.pt (that is the node MLP: "
+                         "python -m training.export_serving)")
     a = ap.parse_args()
     torch.set_num_threads(a.threads)
 

@@ -1,0 +1,4 @@
+# Offline ingest tooling (not needed by the API at runtime).
+-r requirements.txt
+requests>=2.32.3         # graph_builder elevation lookup (build-time)
+networkx==3.3            # graph_builder (build-time)

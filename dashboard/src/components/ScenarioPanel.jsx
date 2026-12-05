@@ -1,27 +1,15 @@
-import { useState, useRef, useEffect } from "react";
+import { useState } from "react";
 import { LineChart, Line, XAxis, YAxis, Tooltip, ResponsiveContainer, ReferenceLine } from "recharts";
 import { useScenarios } from "../hooks/useScenarios";
 
-export function ScenarioPanel({ cityName, totalNodes, onHighlightRainfall }) {
+export function ScenarioPanel({ cityName, totalNodes }) {
   const [open,     setOpen]     = useState(false);
   const [sliderMm, setSliderMm] = useState(50);
   const { results, meta, loading, error, threshold, runSingleScenario, runFullSweep } = useScenarios(cityName);
 
-  const timerRef = useRef(null);
-  useEffect(() => () => clearTimeout(timerRef.current), []);
-  const debouncedRun = (mm) => {
-    clearTimeout(timerRef.current);
-    timerRef.current = setTimeout(() => {
-      runSingleScenario(mm);
-      onHighlightRainfall?.(mm);
-    }, 300);
-  };
-
-  const handleSlider = (e) => {
-    const mm = Number(e.target.value);
-    setSliderMm(mm);
-    debouncedRun(mm);
-  };
+  // Run only on release / keyboard commit / button: dragging must not fire a request per stop
+  // (the API allows only a few sweeps per minute).
+  const commit = () => { if (!loading) { runSingleScenario(sliderMm); } };
 
   return (
     <div className={`
@@ -55,10 +43,13 @@ export function ScenarioPanel({ cityName, totalNodes, onHighlightRainfall }) {
             <input
               aria-label="Rainfall intensity in mm per hour"
               type="range" min={0} max={200} value={sliderMm}
-              onChange={handleSlider}
+              aria-valuetext={`${sliderMm} millimetres per hour`}
+              onChange={(e) => setSliderMm(Number(e.target.value))}
+              onPointerUp={commit}
+              onKeyUp={(e) => { if (e.key.startsWith("Arrow") || e.key === "Home" || e.key === "End") commit(); }}
               className="w-full accent-blue-500"
             />
-            <div className="flex justify-between text-xs text-gray-600 mt-0.5">
+            <div className="flex justify-between text-xs text-gray-500 mt-0.5">
               <span>0</span><span>100</span><span>200</span>
             </div>
           </div>
@@ -68,14 +59,14 @@ export function ScenarioPanel({ cityName, totalNodes, onHighlightRainfall }) {
             <div className="mb-4 p-3 bg-gray-800 rounded-lg text-sm">
               <div className="text-gray-400">
                 Flooded: <span className="text-yellow-400">{results[0].flooded_nodes}</span>
-                <span className="text-gray-600 mx-1">/</span>
+                <span className="text-gray-500 mx-1">/</span>
                 <span className="text-gray-500">{meta?.total_nodes ?? totalNodes}</span>
               </div>
               <div className="text-gray-400">
                 Critical: <span className="text-red-400">{results[0].critical_nodes}</span>
               </div>
               <div className="text-gray-400">
-                Max risk: <span className="text-orange-400">{((results[0].max_risk ?? results[0].max_flood_risk ?? 0) * 100).toFixed(1)}%</span>
+                Max risk: <span className="text-orange-400">{((results[0].max_risk ?? 0) * 100).toFixed(1)}%</span>
               </div>
               {results[0].max_flood_depth_m != null && (
                 <div className="text-gray-400">
@@ -91,6 +82,13 @@ export function ScenarioPanel({ cityName, totalNodes, onHighlightRainfall }) {
             </p>
           )}
 
+          <button
+            type="button" onClick={commit} disabled={loading}
+            className="mb-2 w-full py-1.5 bg-gray-700 hover:bg-gray-600 disabled:bg-gray-800 text-white rounded text-sm"
+          >
+            Run {sliderMm} mm/hr
+          </button>
+
           {/* Full sweep button */}
           <button
             type="button"
@@ -102,7 +100,7 @@ export function ScenarioPanel({ cityName, totalNodes, onHighlightRainfall }) {
             {loading ? "Running…" : "Run full sweep (0–200 mm/hr)"}
           </button>
 
-          {error && <p className="text-red-400 text-xs mb-2">{error}</p>}
+          {error && <p role="alert" className="text-red-400 text-xs mb-2">{error}</p>}
 
           {/* Sweep chart */}
           {results && results.length > 1 && (

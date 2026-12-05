@@ -1,0 +1,553 @@
+{
+  "$defs": {
+    "Crs": {
+      "additionalProperties": false,
+      "properties": {
+        "city": {
+          "title": "City",
+          "type": "string"
+        },
+        "kind": {
+          "enum": [
+            "wgs84",
+            "local_m"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "origin_lonlat": {
+          "anyOf": [
+            {
+              "maxItems": 2,
+              "minItems": 2,
+              "prefixItems": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "number"
+                }
+              ],
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Origin Lonlat"
+        }
+      },
+      "required": [
+        "kind",
+        "city"
+      ],
+      "title": "Crs",
+      "type": "object"
+    },
+    "Field_": {
+      "additionalProperties": false,
+      "properties": {
+        "data": {
+          "anyOf": [
+            {
+              "items": {
+                "items": {
+                  "type": "number"
+                },
+                "type": "array"
+              },
+              "type": "array"
+            },
+            {
+              "type": "string"
+            }
+          ],
+          "title": "Data"
+        },
+        "encoding": {
+          "enum": [
+            "inline",
+            "f32-b64"
+          ],
+          "title": "Encoding",
+          "type": "string"
+        }
+      },
+      "required": [
+        "encoding",
+        "data"
+      ],
+      "title": "Field_",
+      "type": "object"
+    },
+    "Fields": {
+      "additionalProperties": false,
+      "properties": {
+        "depth_m": {
+          "$ref": "#/$defs/Field_"
+        },
+        "flood_risk": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Field_"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "flow_ls": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Field_"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "head_m": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Field_"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "depth_m"
+      ],
+      "title": "Fields",
+      "type": "object"
+    },
+    "Forcing": {
+      "additionalProperties": false,
+      "properties": {
+        "dt_minutes": {
+          "exclusiveMinimum": 0.0,
+          "title": "Dt Minutes",
+          "type": "number"
+        },
+        "rain_mm_hr": {
+          "items": {
+            "type": "number"
+          },
+          "minItems": 1,
+          "title": "Rain Mm Hr",
+          "type": "array"
+        },
+        "rain_source": {
+          "enum": [
+            "open_meteo_live",
+            "manual",
+            "scripted",
+            "design_storm"
+          ],
+          "title": "Rain Source",
+          "type": "string"
+        },
+        "rain_valid_time": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Rain Valid Time"
+        }
+      },
+      "required": [
+        "rain_source",
+        "dt_minutes",
+        "rain_mm_hr"
+      ],
+      "title": "Forcing",
+      "type": "object"
+    },
+    "Geometry": {
+      "additionalProperties": false,
+      "properties": {
+        "grid": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/GridGeometry"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "nodes": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/NodeGeometry"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        }
+      },
+      "title": "Geometry",
+      "type": "object"
+    },
+    "GridGeometry": {
+      "additionalProperties": false,
+      "properties": {
+        "cell_m": {
+          "exclusiveMinimum": 0.0,
+          "title": "Cell M",
+          "type": "number"
+        },
+        "nx": {
+          "minimum": 1,
+          "title": "Nx",
+          "type": "integer"
+        },
+        "ny": {
+          "minimum": 1,
+          "title": "Ny",
+          "type": "integer"
+        },
+        "origin_m": {
+          "maxItems": 2,
+          "minItems": 2,
+          "prefixItems": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "number"
+            }
+          ],
+          "title": "Origin M",
+          "type": "array"
+        }
+      },
+      "required": [
+        "nx",
+        "ny",
+        "cell_m",
+        "origin_m"
+      ],
+      "title": "GridGeometry",
+      "type": "object"
+    },
+    "NodeGeometry": {
+      "additionalProperties": false,
+      "properties": {
+        "coords": {
+          "items": {
+            "maxItems": 2,
+            "minItems": 2,
+            "prefixItems": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "number"
+              }
+            ],
+            "type": "array"
+          },
+          "title": "Coords",
+          "type": "array"
+        },
+        "elev_m": {
+          "anyOf": [
+            {
+              "items": {
+                "type": "number"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Elev M"
+        },
+        "ids": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Ids",
+          "type": "array"
+        }
+      },
+      "required": [
+        "ids",
+        "coords"
+      ],
+      "title": "NodeGeometry",
+      "type": "object"
+    },
+    "Provenance": {
+      "additionalProperties": false,
+      "properties": {
+        "calibrated": {
+          "title": "Calibrated",
+          "type": "boolean"
+        },
+        "data_hash": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Data Hash"
+        },
+        "derived_from": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Derived From"
+        },
+        "disclaimer": {
+          "minLength": 1,
+          "title": "Disclaimer",
+          "type": "string"
+        },
+        "git_sha": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Git Sha"
+        },
+        "kind": {
+          "enum": [
+            "model",
+            "scenario",
+            "simulator",
+            "observation"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "model_arch": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Model Arch"
+        },
+        "model_status": {
+          "anyOf": [
+            {
+              "enum": [
+                "validated",
+                "unvalidated",
+                "underperforms_baseline",
+                "failed_sanity",
+                "unavailable"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Model Status"
+        },
+        "producer": {
+          "minLength": 1,
+          "title": "Producer",
+          "type": "string"
+        },
+        "synthetic_network": {
+          "title": "Synthetic Network",
+          "type": "boolean"
+        },
+        "validation_ref": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Validation Ref"
+        }
+      },
+      "required": [
+        "kind",
+        "producer",
+        "synthetic_network",
+        "calibrated",
+        "disclaimer"
+      ],
+      "title": "Provenance",
+      "type": "object"
+    },
+    "Summary": {
+      "additionalProperties": false,
+      "properties": {
+        "flooded_threshold_m": {
+          "minimum": 0.0,
+          "title": "Flooded Threshold M",
+          "type": "number"
+        },
+        "mass_balance_error_pct": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Mass Balance Error Pct"
+        },
+        "max_depth_m": {
+          "minimum": 0.0,
+          "title": "Max Depth M",
+          "type": "number"
+        },
+        "peak_flooded_area_m2": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Peak Flooded Area M2"
+        },
+        "peak_flooded_count": {
+          "minimum": 0,
+          "title": "Peak Flooded Count",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "flooded_threshold_m",
+        "peak_flooded_count",
+        "max_depth_m"
+      ],
+      "title": "Summary",
+      "type": "object"
+    },
+    "TimeAxis": {
+      "additionalProperties": false,
+      "properties": {
+        "dt_minutes": {
+          "exclusiveMinimum": 0.0,
+          "title": "Dt Minutes",
+          "type": "number"
+        },
+        "steps": {
+          "minimum": 1,
+          "title": "Steps",
+          "type": "integer"
+        },
+        "t0": {
+          "title": "T0",
+          "type": "string"
+        }
+      },
+      "required": [
+        "t0",
+        "dt_minutes",
+        "steps"
+      ],
+      "title": "TimeAxis",
+      "type": "object"
+    }
+  },
+  "$id": "https://floodsense.local/contracts/floodresult-1.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "created_at": {
+      "title": "Created At",
+      "type": "string"
+    },
+    "crs": {
+      "$ref": "#/$defs/Crs"
+    },
+    "fields": {
+      "$ref": "#/$defs/Fields"
+    },
+    "forcing": {
+      "$ref": "#/$defs/Forcing"
+    },
+    "geometry": {
+      "$ref": "#/$defs/Geometry"
+    },
+    "id": {
+      "title": "Id",
+      "type": "string"
+    },
+    "provenance": {
+      "$ref": "#/$defs/Provenance"
+    },
+    "schema": {
+      "const": "floodresult/1",
+      "default": "floodresult/1",
+      "enum": [
+        "floodresult/1"
+      ],
+      "title": "Schema",
+      "type": "string"
+    },
+    "summary": {
+      "$ref": "#/$defs/Summary"
+    },
+    "time": {
+      "$ref": "#/$defs/TimeAxis"
+    }
+  },
+  "required": [
+    "id",
+    "created_at",
+    "provenance",
+    "forcing",
+    "crs",
+    "time",
+    "geometry",
+    "fields",
+    "summary"
+  ],
+  "title": "FloodResult",
+  "type": "object"
+}

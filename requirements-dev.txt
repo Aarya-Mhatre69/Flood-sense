@@ -1,4 +1,6 @@
 -r requirements.txt
-pytest>=8.2
+-r requirements-ingest.txt
+pytest>=8.2,<10
 pytest-asyncio>=0.23
-ruff>=0.5
+ruff==0.17.6
+pip-audit>=2.7

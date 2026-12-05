@@ -3,7 +3,6 @@ GET /api/v1/health   informative, never blocks, never performs network I/O
 GET /api/v1/readyz   200 only when a model and at least one graph are loaded
 """
 
-from __future__ import annotations
 
 import time
 

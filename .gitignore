@@ -21,8 +21,10 @@ venv/
 *.env
 !.env.example
 
-# Data and weights (large; ship via ARTIFACT_URL or a volume)
-data/
+# Data and weights (large; ship via ARTIFACT_URL or a volume).
+# Anchored to the repo root so source packages named data/ (app/data, tests/data,
+# twin/public/data) are NOT ignored.
+/data/
 *.pt
 *.pth
 *.npz
@@ -32,6 +34,15 @@ data/
 # ...but tiny test fixtures are tracked
 !tests/**/fixtures/**
 !tests/**/fixtures/*.npz
+
+# Source/data directories that must stay tracked
+!app/data/
+!tests/data/
+!twin/public/data/
+
+# Local dev logs
+results/venv_install_log.txt
+results/ml_tests_log.txt
 
 # Measured results ARE tracked
 !results/

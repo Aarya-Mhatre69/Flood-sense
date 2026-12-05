@@ -11,7 +11,7 @@ Reads data/swmm/<net>/graph.npz and events.npz (np.load with allow_pickle=False)
 
 Splits are per whole event, taken from the `split` array.
 
-    python -m training.dataset --net example1 --sanity
+    python -m training.dataset --net example1
 """
 
 from __future__ import annotations
@@ -232,7 +232,6 @@ def sanity(net: SwmmNet) -> dict:
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("--net", required=True)
-    ap.add_argument("--sanity", action="store_true")
     ap.add_argument("--stride", type=int, default=1)
     a = ap.parse_args()
     net = load_swmm(a.net, stride=a.stride)

@@ -9,19 +9,20 @@ Security model
   If it is not set, writes are skipped (logged), never attempted with anon.
 
 Kept deliberately small.  Removed as dead code (nothing called them):
-get_prediction_history, detect_and_log_flood_event, get_all_cities.
-log_prediction stores a bounded SUMMARY row, never the per-node payload.
+get_prediction_history, detect_and_log_flood_event, get_all_cities, log_prediction
+(the predictions table is dropped by db/migrations/003_drop_predictions.sql).
 """
 
 from __future__ import annotations
 
-import json
 import math
 import os
+import threading
 from typing import Any, Optional
 
 from dotenv import load_dotenv
 
+from app.data.graph_io import DATA_SOURCES
 from app.utils.logger import logger
 
 load_dotenv()
@@ -33,13 +34,17 @@ except ImportError:
     create_client = None
     _SUPABASE_AVAILABLE = False
 
-MAX_PAYLOAD_BYTES = 8 * 1024   # matches the CHECK in migration 002 (16 KB) with margin
-DATA_SOURCES = ("swmm", "osm", "synthetic")
 
 _clients: dict[str, Any] = {}
+_clients_lock = threading.Lock()
 
 
 def _make(role: str) -> Optional[Any]:
+    with _clients_lock:
+        return _make_locked(role)
+
+
+def _make_locked(role: str) -> Optional[Any]:
     if role in _clients:
         return _clients[role]
     if not _SUPABASE_AVAILABLE:
@@ -102,43 +107,4 @@ def register_city(*, name: str, display_name: str, center_lat: float, center_lon
         return True
     except Exception as exc:  # noqa: BLE001
         logger.error(f"register_city failed (non-fatal): {exc}")
-        return False
-
-
-def log_prediction(city_name: str, summary: dict, payload: Optional[dict] = None) -> bool:
-    """
-    Insert one bounded prediction summary row. Blocking call: invoke from a
-    background task (e.g. FastAPI BackgroundTasks), not the request path.
-    `summary` keys: rainfall_mm_hr, data_source, flooded_nodes, critical_nodes,
-    max_flood_risk, inference_time_ms, node_count.  `payload` is stored only if
-    its JSON is <= MAX_PAYLOAD_BYTES; otherwise it is dropped (summary kept).
-    """
-    client = get_write_client()
-    if client is None:
-        return False
-    try:
-        city = client.table("cities").select("id").eq("name", city_name).limit(1).execute()
-        if not city.data:
-            return False
-        row = {
-            "city_id": city.data[0]["id"],
-            "rainfall_mm_hr": _finite(summary.get("rainfall_mm_hr"), 0, 2000),
-            "data_source": str(summary.get("data_source", ""))[:32] or None,
-            "flooded_nodes": max(int(summary.get("flooded_nodes", 0)), 0),
-            "critical_nodes": max(int(summary.get("critical_nodes", 0)), 0),
-            "max_flood_risk": _finite(summary.get("max_flood_risk"), 0, 1),
-            "inference_time_ms": _finite(summary.get("inference_time_ms"), 0, 3_600_000),
-            "node_count": max(int(summary.get("node_count", 0)), 0),
-            "payload": None,
-        }
-        if payload is not None:
-            blob = json.dumps(payload, separators=(",", ":"), default=str)
-            if len(blob.encode("utf-8")) <= MAX_PAYLOAD_BYTES:
-                row["payload"] = json.loads(blob)
-            else:
-                logger.debug("log_prediction: payload too large, storing summary only")
-        client.table("predictions").insert(row).execute()
-        return True
-    except Exception as exc:  # noqa: BLE001
-        logger.error(f"log_prediction failed (non-fatal): {exc}")
         return False

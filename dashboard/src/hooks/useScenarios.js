@@ -5,6 +5,7 @@
 import { useState, useCallback, useRef, useEffect } from "react";
 import axios from "axios";
 import { API_BASE, CONFIG_ERROR } from "../config";
+import { apiErrorMessage } from "../utils/apiError";
 
 export function useScenarios(cityName = "mumbai") {
   const [results,   setResults]   = useState(null);
@@ -40,8 +41,7 @@ export function useScenarios(cityName = "mumbai") {
       });
     } catch (err) {
       if (axios.isCancel(err) || seq !== seqRef.current) return;
-      const detail = err.response?.data?.detail;
-      setError((typeof detail === "string" ? detail : detail?.message) || err.message || "Scenario run failed");
+      setError(apiErrorMessage(err, "Scenario run failed"));
     } finally {
       if (seq === seqRef.current) setLoading(false);
     }
@@ -50,7 +50,7 @@ export function useScenarios(cityName = "mumbai") {
   const runSingleScenario = useCallback((mm) => runScenarios([mm]), [runScenarios]);
 
   const runFullSweep = useCallback(() => {
-    const values = Array.from({ length: 21 }, (_, i) => i * 10);  // 0-200 step 10 (<=100 allowed)
+    const values = Array.from({ length: 21 }, (_, i) => i * 10);  // 0-200 step 10 (API caps a sweep at 25 values)
     return runScenarios(values);
   }, [runScenarios]);
 

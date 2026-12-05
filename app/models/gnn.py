@@ -166,9 +166,16 @@ class FloodGNN(nn.Module):
             ei_all, e_all = ei, e + self.dir_emb[0]
         return x[:, self.cfg.elev_col:self.cfg.elev_col + 1], s, e, ei_all, e_all
 
-    def run(self, data: "Data", rainfall_seq: Tensor, h0: Tensor | None = None) -> dict[str, Tensor]:
-        """Full-sequence pass. rainfall_seq (T,N,1) mm/hr. Returns (T,.,1) tensors."""
-        elev, s, e, ei_all, e_all = self._static(data)
+    def precompute_static(self, data: "Data"):
+        """Graph-only encodings (node/edge encoders, direction embeddings, reverse edges).
+        Valid for as long as the graph and the weights do not change: serving caches it."""
+        return self._static(data)
+
+    def run(self, data: "Data", rainfall_seq: Tensor, h0: Tensor | None = None,
+            static=None) -> dict[str, Tensor]:
+        """Full-sequence pass. rainfall_seq (T,N,1) mm/hr. Returns (T,.,1) tensors.
+        ``static`` = optional result of ``precompute_static(data)``."""
+        elev, s, e, ei_all, e_all = static if static is not None else self._static(data)
         N = s.size(0)
         H = self.cfg.hidden_dim
         src, dst = data.edge_index[0], data.edge_index[1]
@@ -198,14 +205,11 @@ class FloodGNN(nn.Module):
             "edge_flow": st["edge_flow_n"] * self.flow_scale,
         }
 
-    def forward(self, data: "Data", rainfall_seq: Tensor) -> dict[str, Tensor]:
+    def forward(self, data: "Data", rainfall_seq: Tensor, static=None) -> dict[str, Tensor]:
         """Contract output at the last step: head (N,1) m, flood_depth (N,1) m,
         flood_risk (N,1) in [0,1], edge_flow (E,1) m3/s."""
-        o = self.run(data, rainfall_seq)
+        o = self.run(data, rainfall_seq, static=static)
         return {k: o[k][-1] for k in ("hydraulic_head", "flood_depth", "flood_risk", "edge_flow")}
-
-
-TemporalFloodGNN = FloodGNN  # backwards-compatible name
 
 
 def node_flow_ls(edge_flow: Tensor, edge_index: Tensor, n_nodes: int) -> Tensor:
@@ -220,30 +224,60 @@ def node_flow_ls(edge_flow: Tensor, edge_index: Tensor, n_nodes: int) -> Tensor:
 # --------------------------------------------------------------------------- checkpoints
 
 
-def save_checkpoint(model: FloodGNN, path: str, metrics: dict, data_hash: str) -> None:
+# Time axis the models are trained on.  Serving resamples hourly rainfall to this step
+# (app.api.inference.to_model_steps).  Checkpoints carry their own copy in "serving".
+DEFAULT_SERVING = {"dt_minutes": 20, "seq_len": 24}
+
+
+def save_checkpoint(model: nn.Module, path: str, metrics: dict, data_hash: str,
+                    serving: dict | None = None, extra: dict | None = None) -> None:
+    """Checkpoint contract (all keys plain tensors / JSON-able, loaded with weights_only=True):
+
+      arch        "gnn" | "node_mlp"       model class, selects the loader
+      state_dict  weights + normalisation buffers
+      config      dataclass dict of the arch's config (FloodGNNConfig / NodeMLPConfig)
+      rain_scale  float, mm/hr divisor (also inside config)
+      metrics     held-out test metrics + ``beats_baselines`` (True/False) used for model_status
+      data_hash   sha256 of the training graph/events files
+      serving     {"dt_minutes", "seq_len", ...}: time step and window the model was trained on
+      extra       free-form provenance (seed, torch version, feature names, ...)
+    """
+    arch = "node_mlp" if type(model).__name__ == "ServedNodeMLP" else "gnn"
     torch.save(
         {
+            "arch": arch,
             "state_dict": model.state_dict(),
             "config": model.cfg.to_dict(),
             "rain_scale": float(model.cfg.rain_scale),
             "metrics": metrics,
             "data_hash": data_hash,
+            "serving": dict(serving or DEFAULT_SERVING),
+            "extra": extra or {},
         },
         path,
     )
 
 
-def load_model(model_path: str, device: str = "cpu") -> FloodGNN:
-    """Rebuild the architecture from the checkpoint config; weights_only load."""
+def load_model(model_path: str, device: str = "cpu") -> nn.Module:
+    """Rebuild the architecture named by the checkpoint (``arch``, default "gnn" for old
+    checkpoints) from its stored config; weights_only load."""
     ck = torch.load(model_path, map_location=device, weights_only=True)
     for k in ("state_dict", "config", "rain_scale"):
         if k not in ck:
             raise ValueError(f"checkpoint {model_path} missing '{k}'")
-    cfg = FloodGNNConfig(**ck["config"])
-    model = FloodGNN(cfg)
+    arch = ck.get("arch", "gnn")
+    if arch == "node_mlp":
+        from app.models.node_mlp import NodeMLPConfig, ServedNodeMLP
+        model: nn.Module = ServedNodeMLP(NodeMLPConfig(**ck["config"]))
+    elif arch == "gnn":
+        model = FloodGNN(FloodGNNConfig(**ck["config"]))
+    else:
+        raise ValueError(f"checkpoint {model_path}: unknown arch {arch!r}")
     model.load_state_dict(ck["state_dict"])
     model.to(device).eval()
+    model.arch = arch
     model.metrics = ck.get("metrics") or None
-    model.checkpoint_metrics = model.metrics
     model.data_hash = ck.get("data_hash", "")
+    model.serving = {**DEFAULT_SERVING, **(ck.get("serving") or {})}
+    model.extra = ck.get("extra") or {}
     return model

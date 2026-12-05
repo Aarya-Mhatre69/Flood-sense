@@ -124,7 +124,11 @@ def test_train_smoke_and_checkpoint_roundtrip(tiny_net, tmp_path):
     for k in a:
         assert np.array_equal(a[k], b[k])
     raw = torch.load(str(ck), weights_only=True)
-    assert set(raw) == {"state_dict", "config", "rain_scale", "metrics", "data_hash"}
+    # documented checkpoint contract (app/models/gnn.py: save_checkpoint)
+    assert set(raw) == {"arch", "state_dict", "config", "rain_scale", "metrics", "data_hash",
+                        "serving", "extra"}
+    assert raw["arch"] == "gnn" and raw["serving"]["dt_minutes"] == 20 and raw["serving"]["seq_len"] == 24
+    assert m.serving["dt_minutes"] == 20 and m.arch == "gnn"
 
 
 def test_no_pyg_raises():
@@ -164,3 +168,31 @@ def test_two_process_determinism(tiny_net, tmp_path):
         assert line, p.stdout + p.stderr
         outs.append(line[0])
     assert outs[0] == outs[1]
+
+
+def test_served_node_mlp_matches_training_baseline(tiny_net, tmp_path):
+    """The servable node MLP reproduces MLPBaseline.predict (what evaluate.py scores) and
+    survives a checkpoint round trip with arch dispatch + the static cache."""
+    from app.models.gnn import save_checkpoint as save_ck
+    from training.baselines import MLPBaseline
+    from training.export_serving import build_served, parity
+
+    mlp = MLPBaseline(2000, steps=250, t_batch=8).fit(tiny_net, seed=0, verbose=False)
+    served = build_served(tiny_net, mlp)
+    ev = tiny_net.idx(2)
+    assert parity(tiny_net, mlp, served, ev) < 1e-4
+
+    ck = tmp_path / "mlp.pt"
+    save_ck(served, str(ck), {"beats_baselines": True}, "h")
+    m = load_model(str(ck))
+    assert m.arch == "node_mlp" and m.metrics["beats_baselines"] is True
+    data, rain, _, _, _ = GraphBatcher(tiny_net).batch(ev)
+    a = served.run(data, rain)
+    with torch.inference_mode():
+        st = m.precompute_static(data)
+        b = m(data, rain, static=st)
+    assert torch.allclose(a["flood_risk"][-1], b["flood_risk"], atol=1e-6)
+    assert torch.allclose(a["hydraulic_head"][-1], b["hydraulic_head"], atol=1e-5)
+    # head never below the invert, even for zero rain
+    z = m(data, torch.zeros_like(rain))
+    assert (z["hydraulic_head"] >= data.x[:, :1] - 1e-6).all()

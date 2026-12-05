@@ -1,7 +1,5 @@
 """Shared slowapi limiter (separate module to avoid circular imports)."""
 
-import os
-
 from slowapi import Limiter
 from slowapi.util import get_remote_address
 
@@ -9,12 +7,18 @@ import app.config as config
 
 
 def client_key(request) -> str:
-    """Client IP for rate limiting. Behind a trusted proxy (set TRUST_PROXY=1, e.g. on
-    Railway) use the first X-Forwarded-For hop; otherwise ignore the spoofable header."""
-    if os.getenv("TRUST_PROXY") == "1":
-        xff = request.headers.get("x-forwarded-for", "")
-        if xff:
-            return xff.split(",")[0].strip()
+    """Client identity for rate limiting.
+
+    X-Forwarded-For is only trusted when TRUSTED_PROXY_HOPS=n > 0 (n proxies we operate
+    each append the address they saw). The client controls everything to the LEFT of
+    those entries, so the identity is the n-th entry from the RIGHT. If the header has
+    fewer than n entries it did not come through our proxy: use the socket peer.
+    """
+    hops = config._proxy_hops()
+    if hops > 0:
+        parts = [p.strip() for p in request.headers.get("x-forwarded-for", "").split(",") if p.strip()]
+        if len(parts) >= hops:
+            return parts[-hops]
     return get_remote_address(request)
 
 # Limits are read at request time so env/config changes (and tests) take effect.

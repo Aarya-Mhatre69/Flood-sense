@@ -1,19 +1,14 @@
 # Runtime dependencies of the API image (see Dockerfile).
-# torch and torch-geometric are NOT listed here: the Dockerfile installs the
-# CPU-only wheel from https://download.pytorch.org/whl/cpu. For local dev:
-#   pip install torch==2.3.0 --index-url https://download.pytorch.org/whl/cpu
-#   pip install -r requirements.txt -r requirements-train.txt -r requirements-dev.txt
-fastapi==0.111.0
-uvicorn[standard]==0.29.0
-pydantic==2.7.1
+# torch and torch-geometric are in requirements-serve.txt (torch needs the CPU wheel index).
+# Offline/ingest-only deps (requests, networkx) live in requirements-ingest.txt.
+fastapi==0.115.6
+uvicorn[standard]==0.34.0
+pydantic==2.10.4
 slowapi==0.1.9
-starlette<0.38
+starlette>=0.41.3,<0.42
 python-dotenv==1.0.1
-loguru==0.7.2
+loguru==0.7.3
 numpy==1.26.4
 pandas==2.2.2
-pyarrow>=15,<18          # parquet rainfall cache (pandas.read_parquet)
-networkx==3.3            # graph_builder (build-time) - small, pure python
-requests==2.31.0
 httpx==0.27.0
 supabase==2.4.6

@@ -22,8 +22,8 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import JSONResponse
-from slowapi import _rate_limit_exceeded_handler
 from slowapi.errors import RateLimitExceeded
 from slowapi.middleware import SlowAPIMiddleware
 
@@ -72,6 +72,12 @@ async def lifespan(app: FastAPI):
         except Exception as exc:  # noqa: BLE001
             logger.warning(f"Supabase unavailable: {type(exc).__name__}")
 
+    try:
+        from app.api.deps import warm_up_app
+        await asyncio.to_thread(warm_up_app, app)
+    except Exception as exc:  # noqa: BLE001
+        logger.warning(f"Warm-up skipped: {type(exc).__name__}")
+
     logger.success(f"FloodSense API started in {time.time() - t0:.2f}s")
     yield
     logger.info("FloodSense API shutting down.")
@@ -89,6 +95,25 @@ def _error_response(request: Request, exc: Exception) -> JSONResponse:
     return resp
 
 
+def _rate_limited(request: Request, exc: RateLimitExceeded) -> JSONResponse:
+    """429 in the same envelope as other errors, with Retry-After and request id."""
+    rid = getattr(request.state, "request_id", None) or uuid.uuid4().hex[:12]
+    retry = 60
+    try:
+        retry = max(1, int(exc.limit.limit.get_expiry()))
+    except Exception:  # noqa: BLE001
+        pass
+    resp = JSONResponse(
+        status_code=429,
+        content={"error": "rate_limited", "detail": f"Rate limit exceeded: {exc.detail}. "
+                 f"Retry in {retry}s.", "request_id": rid, "retry_after_s": retry},
+    )
+    resp.headers["Retry-After"] = str(retry)
+    resp.headers["X-Request-ID"] = rid
+    resp.headers["X-Disclaimer"] = "Research prototype; not for emergency decisions"
+    return resp
+
+
 def create_app(*, load_resources: bool = True) -> FastAPI:
     app = FastAPI(
         title="FloodSense API",
@@ -98,14 +123,15 @@ def create_app(*, load_resources: bool = True) -> FastAPI:
         ),
         version=config.API_VERSION,
         lifespan=lifespan if load_resources else None,
-        docs_url="/docs",
-        redoc_url="/redoc",
+        docs_url="/docs" if config.ENABLE_DOCS else None,
+        redoc_url="/redoc" if config.ENABLE_DOCS else None,
+        openapi_url="/openapi.json" if config.ENABLE_DOCS else None,
     )
     app.state.model = None
     app.state.graphs = {}
     app.state.supabase = None
     app.state.limiter = limiter
-    app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)
+    app.add_exception_handler(RateLimitExceeded, _rate_limited)
 
     @app.exception_handler(RequestValidationError)
     async def _validation(request: Request, exc: RequestValidationError):
@@ -131,13 +157,14 @@ def create_app(*, load_resources: bool = True) -> FastAPI:
         return response
 
     app.add_middleware(SlowAPIMiddleware)
+    app.add_middleware(GZipMiddleware, minimum_size=1024)
     app.add_middleware(
         CORSMiddleware,
         allow_origins=config.CORS_ORIGINS,
         allow_credentials=False,
         allow_methods=["GET", "POST", "OPTIONS"],
         allow_headers=["Content-Type", "Authorization"],
-        expose_headers=["X-Request-ID", "X-Cache-Hit", "X-Disclaimer"],
+        expose_headers=["X-Request-ID", "X-Cache-Hit", "X-Cache-Age", "X-Disclaimer", "Retry-After"],
     )
 
     app.include_router(predict.router,   prefix=PREFIX, tags=["Prediction"])
@@ -150,7 +177,7 @@ def create_app(*, load_resources: bool = True) -> FastAPI:
         return {
             "service": "FloodSense API",
             "version": config.API_VERSION,
-            "docs": "/docs",
+            "docs": "/docs" if config.ENABLE_DOCS else None,
             "health": f"{PREFIX}/health",
             "readyz": f"{PREFIX}/readyz",
             "disclaimer": config.DISCLAIMER,

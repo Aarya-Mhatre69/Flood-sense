@@ -57,8 +57,8 @@ def make_loaded_graph():
         "lon": np.linspace(73.80, 73.85, n),
         "elevation_m": np.linspace(10, 5, n),
         "max_depth_m": np.full(n, 2.0),
-        "meta": {"display_name": "Testville", "center": {"lat": 18.52, "lon": 73.82},
-                 "data_source": "fixture", "n_nodes": n},
+        "metadata": {"display_name": "Testville", "center_lat": 18.52, "center_lon": 73.82,
+                     "data_source": "fixture", "n_nodes": n},
     }
 
 

@@ -1,37 +1,52 @@
-# FloodSense — Project Context
+# FloodSense - Project Context
 
-*Last updated: 2026-11-20 (after backend remediation; every claim below maps to `results/*.json` or code in this repo)*
+*Last updated: 2026-11-23 (serving-core fixes; every claim below maps to `results/*.json` or code in this repo)*
 
 ## What this is
-A research prototype testing whether a GNN can stand in for the EPA SWMM drainage simulator, with a
-FastAPI service, a React dashboard, and a three.js 3D flood demo. See `README.md` for the measured
-results; this file is working state for future sessions.
+A research prototype testing whether a learned surrogate can stand in for the EPA SWMM drainage simulator, with a
+FastAPI service, a React dashboard, and a three.js 3D flood demo. See `README.md` for the measured results; this
+file is working state for future sessions.
 
 ## Verified state
-- **Ground truth**: real SWMM (pyswmm, engine 5.2.4) on a *synthetic* 257-node / 286-conduit network,
-  400 design storms, whole-event split 280/60/60 (`results/swmm_dataset.json`). No real Mumbai/BMC
-  drainage data exists in the repo.
-- **Model**: `app/models/gnn.py` FloodGNN (GATv2, hidden 32, 3 layers, 52,468 params), supervised
-  (not physics-informed). Checkpoint `data/graph/model_weights.pt`, 7 epochs, 1 seed.
-- **Result**: GNN LOSES to a node-wise MLP and ridge on held-out events (`results/eval.json`). Marked
-  `beats_baselines: false` → API status `underperforms_baseline`.
-- **Speed**: no speed-up demonstrated (`results/benchmark.json`: full trajectory ~19 s vs SWMM ~2 s).
-- **API**: 50 offline tests pass (`pytest tests --ignore=tests/ml`); `tests/ml` passed (10) before the last
-  `load_model` edit and was not re-run after.
+- **Ground truth**: real SWMM (pyswmm, engine 5.2.4) on a *synthetic* 257-node / 286-conduit network, 400 design
+  storms, whole-event split 280/60/60 (`results/swmm_dataset.json`). No real Mumbai/BMC drainage data in the repo.
+- **Training time axis**: 20-minute steps, T = 24 (`results/eval.json`: `time_stride 4`, `dt_minutes 20`).
+- **Models** (`results/eval.json`, 60 test events): node MLP (no message passing) head RMSE 0.50 / flow NSE 0.92 /
+  F1 0.93; ridge 0.76 / 0.76 / 0.90; GNN (hidden 32, 3 layers, 52,468 params, 7 epochs, 1 seed) 1.94 / 0.13 / 0.50.
+  The GNN loses to the baselines; this is an undertrained checkpoint, not a verdict on GNNs.
+- **Served model**: node MLP (`arch: node_mlp`, `app/models/node_mlp.py`), exported by `python -m
+  training.export_serving` to `data/graph/model_weights.pt`; `beats_baselines: true` is computed from
+  `results/eval.json` (`results/serving_model.json`). The GNN checkpoint is `data/graph/model_weights_gnn.pt`
+  (`MODEL_PATH` to serve it; status `underperforms_baseline` / `failed_sanity`).
+- **Train == serve** (`tests/test_serving_contract.py`): raw features (no min-max in `graph_store`), hourly rain
+  resampled to 20-min steps / 24-step window by `inference.to_model_steps`, served output equals the evaluation path,
+  head >= invert, rain response monotone through the API (0 mm/hr -> 0 flooded nodes).
+- **Latency** (`results/serving_latency.json`, `python -m training.bench_serving`): `/predict` cache miss median
+  2.13 s before (GNN, 8 torch threads, no warm-up) -> 63 ms now (node MLP, `TORCH_THREADS` default 2, static cache,
+  warm-up). Measured with another training job running; treat as noisy. SWMM itself is ~2 s per storm
+  (`results/benchmark.json`); no speed-up over SWMM is demonstrated.
+- **Tests**: `pytest tests -q` -> 80 passed (offline; artifact tests skip if `data/graph` / `data/swmm` are absent).
 - **Builds**: `twin/` and `dashboard/` build. Neither verified end-to-end in a browser against a live API.
-- **Twin data**: procedural Navi Mumbai-inspired stand-in from `scripts/gen_navi_mumbai_demo.py`; labelled synthetic.
+
+## Checkpoint contract
+`save_checkpoint` / `load_model` in `app/models/gnn.py`: `arch`, `state_dict`, `config`, `rain_scale`, `metrics`
+(`beats_baselines` drives `model_status`), `data_hash`, `serving` (`dt_minutes`, `seq_len`), `extra`; loaded with
+`weights_only=True` (so only plain JSON-like values: cast versions with `str()`). Models expose `forward`, `run`,
+`precompute_static`. Lifespan should call `app.api.deps.warm_up_app(app)` once models and graphs are loaded
+(it also runs lazily on the first request as a safety net).
 
 ## Not verified
-Docker build, GitHub Actions CI, DB migrations on real Postgres, dashboard vs live API, deployment, slowapi behind a proxy.
+GitHub Actions CI, DB migrations on real Postgres, deployment, slowapi behind a proxy. (Docker build + container readyz checked 2026-11-24; /predict inside the container not exercised.)
 
 ## Known environment issue
-numpy 2.4.6 + torch 2.3.0: the numpy bridge is broken; code uses `app/utils/tensors.py` / `app/models/tensor_compat.py`.
-Prefer `numpy<2`.
+numpy 2.x + torch 2.3.0: the numpy bridge is broken; code uses `app/models/tensor_compat.py`.
+Use `numpy<2` (`.venv-swmm` has 1.26).
 
 ## Next steps
-1. Retrain the GNN properly (more epochs, smaller batches, 3+ seeds, ideally GPU) and re-run `scripts/benchmark.py`; update README from results only.
-2. Export real model output for the twin (`scripts/export_twin_data.py`, not yet written).
-3. Run Docker/CI/migration checks; deploy; replace README with live URLs only once they exist.
+1. Finish the longer GNN run (`results/parts/log_gnn_v2_*`), re-run `training.evaluate --merge`; serve it only if it beats
+   the MLP and passes the rain-response gate.
+2. Stratify the event split by flood occurrence (test prevalence 32% vs val 7%); add calibration metrics.
+3. Export real model output for the twin (`scripts/export_twin_data.py`, not yet written).
 4. Real city data (BMC/OSM) if obtainable.
 
 ## Conventions

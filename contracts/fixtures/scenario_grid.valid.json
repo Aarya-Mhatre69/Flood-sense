@@ -1,0 +1,68 @@
+{
+ "schema": "floodresult/1",
+ "id": "00000000-0000-4000-8000-000000000002",
+ "created_at": "2026-12-05T10:00:00+00:00",
+ "provenance": {
+  "kind": "scenario",
+  "producer": "citytwin-sim",
+  "model_arch": null,
+  "model_status": null,
+  "validation_ref": null,
+  "derived_from": null,
+  "git_sha": null,
+  "data_hash": null,
+  "synthetic_network": false,
+  "calibrated": false,
+  "disclaimer": "Scenario demo: uncalibrated, not a forecast."
+ },
+ "forcing": {
+  "rain_source": "scripted",
+  "rain_valid_time": null,
+  "dt_minutes": 30,
+  "rain_mm_hr": [
+   8.0,
+   150.0
+  ]
+ },
+ "crs": {
+  "kind": "local_m",
+  "city": "navi_mumbai",
+  "origin_lonlat": [
+   72.99,
+   19.05
+  ]
+ },
+ "time": {
+  "t0": "2026-12-05T10:00:00+00:00",
+  "dt_minutes": 30,
+  "steps": 2
+ },
+ "geometry": {
+  "nodes": null,
+  "grid": {
+   "nx": 4,
+   "ny": 3,
+   "cell_m": 15.6,
+   "origin_m": [
+    0,
+    0
+   ]
+  }
+ },
+ "fields": {
+  "depth_m": {
+   "encoding": "f32-b64",
+   "data": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAmpmZPgAAAAAAAAAAAAAAAAAAAACamZk/"
+  },
+  "flood_risk": null,
+  "head_m": null,
+  "flow_ls": null
+ },
+ "summary": {
+  "flooded_threshold_m": 0.1,
+  "peak_flooded_count": 2,
+  "peak_flooded_area_m2": 486.72,
+  "max_depth_m": 1.2,
+  "mass_balance_error_pct": 0.01
+ }
+}

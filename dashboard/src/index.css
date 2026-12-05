@@ -28,3 +28,7 @@
 /* Pulse border animation for alert */
 @keyframes pulse-border { 0%,100% { border-left-color: #ef4444; } 50% { border-left-color: #fca5a5; } }
 .animate-pulse-border { animation: pulse-border 1.5s ease-in-out infinite; }
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-pulse-border, .animate-spin, .animate-pulse { animation: none; }
+}

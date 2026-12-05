@@ -1,0 +1,141 @@
+{
+  "checkpoint": "data/graph/model_weights.pt",
+  "arch": "node_mlp",
+  "metrics": {
+    "variant": "node_mlp",
+    "seed": 0,
+    "val_loss": 0.10742021222831681,
+    "network": "synthnet",
+    "risk_threshold": 0.9,
+    "test": {
+      "all": {
+        "head_rmse_m": 0.47510725259780884,
+        "head_mae_m": 0.24183566868305206,
+        "flow_rmse_m3s": 0.4977463185787201,
+        "flow_nse": 0.9343965355532077,
+        "flood_depth_rmse_m": 0.2720077633857727,
+        "flood_prevalence": 0.31934988498687744,
+        "risk_threshold": 0.9,
+        "flood_pr_auc": 0.9879682147297615,
+        "flood_f1": 0.9358393974377267,
+        "flood_precision": 0.9569031071498045,
+        "flood_recall": 0.915683039302788
+      },
+      "extrap": {
+        "head_rmse_m": 0.6356343626976013,
+        "head_mae_m": 0.3898182213306427,
+        "flow_rmse_m3s": 0.6611905097961426,
+        "flow_nse": 0.9274645086346783,
+        "flood_depth_rmse_m": 0.38135266304016113,
+        "flood_prevalence": 0.5485049486160278,
+        "risk_threshold": 0.9,
+        "flood_pr_auc": 0.9892727936678387,
+        "flood_f1": 0.9387675969109142,
+        "flood_precision": 0.958233011203096,
+        "flood_recall": 0.9200772730631591
+      },
+      "in_distribution": {
+        "head_rmse_m": 0.2640279531478882,
+        "head_mae_m": 0.11235097795724869,
+        "flow_rmse_m3s": 0.286369651556015,
+        "flow_nse": 0.9482774660329775,
+        "flood_depth_rmse_m": 0.10712981224060059,
+        "flood_prevalence": 0.11883916705846786,
+        "risk_threshold": 0.9,
+        "flood_pr_auc": 0.9830541465974207,
+        "flood_f1": 0.9239137586910272,
+        "flood_precision": 0.9514387676740299,
+        "flood_recall": 0.8979365620736699
+      }
+    },
+    "eval_json_3seed_mean_all": {
+      "head_rmse_m": 0.500217209259669,
+      "head_mae_m": 0.2548219660917918,
+      "flow_rmse_m3s": 0.544897456963857,
+      "flow_nse": 0.921225368976593,
+      "flood_f1": 0.9332430037563193,
+      "flood_precision": 0.9496973305728907,
+      "flood_recall": 0.9175417072104469,
+      "flood_pr_auc": 0.9863246190532439,
+      "flood_depth_rmse_m": 0.2838735083738963
+    },
+    "eval_json_date": "2026-11-20T10:53:31+05:30",
+    "beats_baselines": true,
+    "beats_baselines_vs": [
+      "dry_state",
+      "node_mean",
+      "ridge"
+    ],
+    "beats_gnn": true,
+    "source": "results/eval.json"
+  },
+  "beats_baselines_detail": {
+    "dry_state.head_rmse_m": {
+      "model": 0.5002,
+      "baseline": 2.1734,
+      "win": true
+    },
+    "dry_state.flow_nse": {
+      "model": 0.9212,
+      "baseline": -0.1012,
+      "win": true
+    },
+    "dry_state.flood_f1": {
+      "model": 0.9332,
+      "baseline": 0.0,
+      "win": true
+    },
+    "dry_state.flood_pr_auc": {
+      "model": 0.9863,
+      "baseline": 0.3193,
+      "win": true
+    },
+    "node_mean.head_rmse_m": {
+      "model": 0.5002,
+      "baseline": 1.9433,
+      "win": true
+    },
+    "node_mean.flow_nse": {
+      "model": 0.9212,
+      "baseline": 0.2289,
+      "win": true
+    },
+    "node_mean.flood_f1": {
+      "model": 0.9332,
+      "baseline": 0.4588,
+      "win": true
+    },
+    "node_mean.flood_pr_auc": {
+      "model": 0.9863,
+      "baseline": 0.367,
+      "win": true
+    },
+    "ridge.head_rmse_m": {
+      "model": 0.5002,
+      "baseline": 0.756,
+      "win": true
+    },
+    "ridge.flow_nse": {
+      "model": 0.9212,
+      "baseline": 0.7581,
+      "win": true
+    },
+    "ridge.flood_f1": {
+      "model": 0.9332,
+      "baseline": 0.9015,
+      "win": true
+    },
+    "ridge.flood_pr_auc": {
+      "model": 0.9863,
+      "baseline": 0.976,
+      "win": true
+    }
+  },
+  "parity_max_abs_diff_vs_training_predict": 3.814697265625e-06,
+  "serving": {
+    "dt_minutes": 20,
+    "seq_len": 24,
+    "time_stride": 4,
+    "T_train": 24
+  }
+}

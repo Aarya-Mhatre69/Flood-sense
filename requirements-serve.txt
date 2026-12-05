@@ -1,0 +1,5 @@
+# Model-serving stack. Install torch from the CPU wheel index FIRST:
+#   pip install torch==2.6.0 --index-url https://download.pytorch.org/whl/cpu
+#   pip install -r requirements-serve.txt -r requirements.txt
+# torch>=2.6 is required: earlier versions have the torch.load(weights_only=True) RCE (CVE-2025-32434).
+torch-geometric==2.6.1

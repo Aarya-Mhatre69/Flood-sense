@@ -99,15 +99,65 @@ def test_live_uses_nearest_hour_and_real_sequence(client, monkeypatch):
     assert d["data_source"] == "open_meteo_live"
     q = calls[0].url.params
     assert q["timezone"] == "UTC" and q["past_days"] == "1"   # 24h lookback
-    # city's registered center, not Mumbai
-    assert float(q["latitude"]) == pytest.approx(18.52) and float(q["longitude"]) == pytest.approx(73.82)
+    # city's registered center (snapped to the 0.1 degree grid), not Mumbai
+    assert float(q["latitude"]) == pytest.approx(18.5) and float(q["longitude"]) == pytest.approx(73.8)
 
 
-def test_lat_zero_is_honoured(client, monkeypatch):
+def test_user_latlon_is_snapped_and_must_be_near_city(client, monkeypatch):
     calls = _mock_provider(monkeypatch, lambda req: httpx.Response(200, json=_payload()))
-    r = client.post("/api/v1/predict", json={"city_name": "testville", "lat": 0, "lon": 0})
+    r = client.post("/api/v1/predict", json={"city_name": "testville", "lat": 18.57, "lon": 73.83})
     assert r.status_code == 200
-    assert float(calls[0].url.params["latitude"]) == 0.0
+    assert float(calls[0].url.params["latitude"]) == pytest.approx(18.6)   # 0.1 degree grid
+    # far away (unbounded upstream key space) is refused before any upstream call
+    n = len(calls)
+    r = client.post("/api/v1/predict", json={"city_name": "testville", "lat": 0, "lon": 0})
+    assert r.status_code == 422 and len(calls) == n
+
+
+def test_nearby_latlon_share_one_upstream_key(client, monkeypatch):
+    calls = _mock_provider(monkeypatch, lambda req: httpx.Response(200, json=_payload()))
+    for dlat in (0.001, 0.002, 0.003):
+        assert client.post("/api/v1/predict", json={
+            "city_name": "testville", "lat": 18.52 + dlat, "lon": 73.82}).status_code == 200
+    assert len(calls) == 1
+
+
+def test_global_upstream_budget_does_not_trip_breaker(client, monkeypatch):
+    calls = _mock_provider(monkeypatch, lambda req: httpx.Response(200, json=_payload()))
+    monkeypatch.setattr(rainfall, "RAINFALL_UPSTREAM_PER_MIN", 2)
+    codes = [client.post("/api/v1/predict", json={
+        "city_name": "testville", "lat": 18.5 + 0.1 * i, "lon": 73.8}).status_code for i in range(4)]
+    assert codes == [200, 200, 503, 503] and len(calls) == 2
+    assert client.get("/api/v1/health").json()["rainfall_status"] == "ok"
+
+
+def test_synthetic_local_city_has_no_live_rainfall(fake_app, monkeypatch):
+    from app.api.city_meta import CityMeta
+    from app.api.routes import cities as cities_route
+    from app.api.routes import predict as pr
+    meta = CityMeta(coords_are_local=True, synthetic=True)
+    monkeypatch.setattr(cities_route, "get_city_meta", lambda b: meta)
+    monkeypatch.setattr(pr, "get_city_meta", lambda b: meta)
+    calls = _mock_provider(monkeypatch, lambda req: httpx.Response(200, json=_payload()))
+    with TestClient(fake_app, raise_server_exceptions=False) as c:
+        info = c.get("/api/v1/cities/testville").json()
+        assert info["coords_are_local"] is True and info["live_rainfall_available"] is False
+        for body in ({"city_name": "testville"}, {"city_name": "testville", "lat": 18.52, "lon": 73.82}):
+            r = c.post("/api/v1/predict", json=body)
+            assert r.status_code == 422
+            assert r.json()["detail"]["error"] == "live_rainfall_not_applicable"
+        assert calls == []
+        ok = c.post("/api/v1/predict", json={"city_name": "testville", "rainfall_mm_per_hour": 20})
+        assert ok.status_code == 200
+
+
+def test_cache_hit_not_recorded_in_history_and_reports_age(client):
+    body = {"city_name": "testville", "rainfall_mm_per_hour": 30}
+    a = client.post("/api/v1/predict", json=body)
+    b = client.post("/api/v1/predict", json=body)
+    assert a.headers["x-cache-hit"] == "false" and b.headers["x-cache-hit"] == "true"
+    assert int(b.headers["x-cache-age"]) >= 0
+    assert len(client.get("/api/v1/cities/testville/history").json()) == 1
 
 
 def test_select_rain_sequence_ignores_forecast_and_rejects_gaps():
@@ -141,9 +191,9 @@ def test_rainfall_outage_returns_503_not_zero(client, monkeypatch):
 
 def test_circuit_breaker_stops_hammering_provider(client, monkeypatch):
     calls = _mock_provider(monkeypatch, lambda req: httpx.Response(500))
-    for lat in (1, 2, 3, 4, 5):       # distinct keys so the negative cache does not mask it
+    for d in (0.0, 0.1, 0.2, 0.3, 0.4):   # distinct grid keys so the negative cache does not mask it
         assert client.post("/api/v1/predict",
-                           json={"city_name": "testville", "lat": lat, "lon": 1}).status_code == 503
+                           json={"city_name": "testville", "lat": 18.5 + d, "lon": 73.8}).status_code == 503
     assert len(calls) == config.RAINFALL_BREAKER_THRESHOLD * 2   # 2 tries each, then breaker opens
     assert client.get("/api/v1/health").json()["rainfall_status"] == "unavailable"
 
@@ -318,14 +368,60 @@ def test_startup_makes_no_network_call(monkeypatch, tmp_path):
         assert c.get("/api/v1/readyz").status_code == 503
 
 
-# ── tensor assembly ───────────────────────────────────────────────────────────
+# ── scenarios bounds ──────────────────────────────────────────────────────────
 
-def test_build_rainfall_tensor_nearest_station_and_broadcast():
-    lat = np.array([0.0, 0.0, 10.0]); lon = np.array([0.0, 9.0, 0.0])
-    stations = np.array([[0.0, 0.5], [0.0, 8.5], [10.0, 0.5]])
-    precip = np.array([[1.0, 2.0, 3.0], [4.0, 5.0, 6.0]])
-    t = rainfall.build_rainfall_tensor(precip, lat, lon, stations)
-    assert t.shape == (2, 3, 1)
-    assert t[0, :, 0].tolist() == [1.0, 2.0, 3.0] and t[1, :, 0].tolist() == [4.0, 5.0, 6.0]
-    b = rainfall.build_rainfall_tensor(np.arange(12.0), lat, lon)
-    assert b.shape == (12, 3, 1) and b[5, 2, 0] == 5.0
+def test_scenarios_capped_deduped_and_exact(client):
+    over = client.post("/api/v1/scenarios", json={
+        "city_name": "testville", "rainfall_scenarios": [float(i) for i in range(config.MAX_SCENARIOS + 1)]})
+    assert over.status_code == 422
+    r = client.post("/api/v1/scenarios", json={
+        "city_name": "testville", "rainfall_scenarios": [50, 50, 0.04, 0.01]})
+    assert r.status_code == 200
+    assert [x["rainfall_mm_hr"] for x in r.json()["results"]] == [0.01, 0.04, 50.0]
+
+
+def test_scenarios_budget_and_single_slot(client, monkeypatch):
+    from app.api.routes import scenarios as sc
+    monkeypatch.setattr(sc, "SCENARIO_BUDGET_S", -1.0)
+    r = client.post("/api/v1/scenarios", json={"city_name": "testville", "rainfall_scenarios": [1, 2]})
+    assert r.status_code == 503 and r.json()["error"] == "scenarios_budget_exceeded"
+    assert r.headers["retry-after"]
+    assert sc._SWEEP_SLOT.acquire(blocking=False)         # slot released after the abort
+    try:
+        r2 = client.post("/api/v1/scenarios", json={"city_name": "testville", "rainfall_scenarios": [3]})
+        assert r2.status_code == 503 and r2.json()["error"] == "scenarios_busy"
+    finally:
+        sc._SWEEP_SLOT.release()
+
+
+# ── rate-limit identity and error envelope ────────────────────────────────────
+
+def test_xff_ignored_by_default_and_rightmost_hop_trusted(client, monkeypatch):
+    monkeypatch.setattr(config, "RATE_LIMIT_PREDICT", "2/minute")
+    body = {"city_name": "testville", "rainfall_mm_per_hour": 10}
+    monkeypatch.delenv("TRUST_PROXY", raising=False)
+    monkeypatch.delenv("TRUSTED_PROXY_HOPS", raising=False)
+    codes = [client.post("/api/v1/predict", json=body,
+                         headers={"X-Forwarded-For": f"9.9.9.{i}"}).status_code for i in range(3)]
+    assert codes == [200, 200, 429]                       # rotating XFF does not help
+
+    from app.api.limiter import limiter
+    limiter.reset()
+    monkeypatch.setenv("TRUSTED_PROXY_HOPS", "1")
+    codes = [client.post("/api/v1/predict", json=body,
+                         headers={"X-Forwarded-For": f"{i}.{i}.{i}.{i}, 203.0.113.7"}).status_code
+             for i in range(3)]
+    assert codes == [200, 200, 429]                       # spoofed left entries ignored; right-most counts
+    other = client.post("/api/v1/predict", json=body, headers={"X-Forwarded-For": "1.1.1.1, 203.0.113.8"})
+    assert other.status_code == 200
+
+
+def test_429_uses_common_envelope(client, monkeypatch):
+    monkeypatch.setattr(config, "RATE_LIMIT_PREDICT", "1/minute")
+    body = {"city_name": "testville", "rainfall_mm_per_hour": 10}
+    client.post("/api/v1/predict", json=body)
+    r = client.post("/api/v1/predict", json=body)
+    assert r.status_code == 429
+    j = r.json()
+    assert j["error"] == "rate_limited" and j["request_id"] == r.headers["x-request-id"]
+    assert int(r.headers["retry-after"]) >= 1 and "detail" in j

@@ -9,6 +9,13 @@ tests
 twin
 dashboard
 docs
+db
+swmm
+training
 __pycache__
+**/__pycache__
 *.pyc
 .env
+*.env
+.github
+*.md

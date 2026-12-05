@@ -5,11 +5,11 @@ GET /api/v1/cities/{name}/graph     nodes + edges (for the 3D twin)
 GET /api/v1/cities/{name}/history   recent prediction summaries (in-memory, ephemeral)
 """
 
-from __future__ import annotations
 
 from fastapi import APIRouter, Query, Request
 
 from app.api import history
+from app.api.city_meta import get_city_meta
 from app.api.deps import get_bundle
 from app.api.graph_store import GraphBundle
 from app.api.inference import model_status
@@ -19,7 +19,13 @@ router = APIRouter()
 
 
 def _city_info(bundle: GraphBundle, model) -> CityInfo:
+    meta = get_city_meta(bundle)
+    rloc = meta.rainfall_location
     return CityInfo(
+        coords_are_local=meta.coords_are_local, synthetic=meta.synthetic,
+        live_rainfall_available=rloc is not None,
+        rainfall_lat=None if rloc is None else rloc[0],
+        rainfall_lon=None if rloc is None else rloc[1],
         name=bundle.city, display_name=bundle.display_name,
         center_lat=bundle.center_lat, center_lon=bundle.center_lon,
         node_count=bundle.n_nodes, edge_count=bundle.n_edges,
