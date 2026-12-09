@@ -69,3 +69,12 @@ results/parts*/*.log
 docs/HANDOFF_NEW_THREAD.md
 dashboard/scripts/*_frames/
 docs/media/*_frames/
+
+# Local-only: AI-assistant session files, internal audit notes, raw run logs (measured results stay as .json/.csv)
+CLAUDE.md
+.claude/
+context.md
+prompt.md
+docs/AUDIT_*.md
+results/*_log.txt
+results/parts*/*.txt

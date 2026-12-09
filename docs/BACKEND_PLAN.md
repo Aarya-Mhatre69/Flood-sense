@@ -48,7 +48,7 @@ elevation_m, max_depth_m) + `<city>.json` metadata (display_name, center, data_s
 | C | API hardening | `app/main.py`, `app/api/*`, `app/utils/*`, `app/data/rainfall.py`, `app/config.py`, `tests/*` | 3,9-15,17(api),12,13, security API items |
 | D | Ingest, DB, deploy, CI | `app/data/{graph_builder,swmm_parser,feature_engine,graph_io}.py`, `scripts/ingest_city.py`, `db/*`, `app/db/*`, `Dockerfile`, compose, railway/vercel, `requirements*.txt`, `.gitignore`, `LICENSE`, `.github/*` | 17,18,pickle,RLS,Docker,compose,deps |
 | E | Dashboard honesty fixes (small) | `dashboard/src/*` | frontend #6 + disclaimer — deferred until C/A done |
-| F | Docs/claims | `README.md`, `context.md`, `docs/*` | all fake claims — LAST, from `results/` |
+| F | Docs/claims | `README.md`, `docs/*` | all fake claims — LAST, from `results/` |
 
 ## Waves
 **Wave 1 (parallel):** A(code fixes against contract), B(SWMM dataset + timing harness),

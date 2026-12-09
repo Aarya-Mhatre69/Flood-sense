@@ -1,0 +1,112 @@
+{
+  "date": "2026-12-09T17:08:33+05:30",
+  "network": "navi_mumbai",
+  "served": "data/graph/navi_mumbai.model.pt",
+  "source": "data/graph/navi_mumbai.mlp.pt",
+  "rule": "1. Required: beats every simple baseline on every test score (results/eval.json, 3-seed means).\n  2. Required: passes the startup rain-response gate (no flooding when dry, risk rises with rain).\n  3. Among the rest, most wins over the other candidate on five scores: test head RMSE, flow NSE, flood F1,\n     flood PR-AUC (results/eval.json) and flood/no-flood agreement with real SWMM under steady rain of 0-50 mm/h\n     (results/steady_rain_check.json; above 50 mm/h for 8 h both are far outside training).\n     A tie keeps the cheaper model (node_mlp).",
+  "evidence": [
+    "results/eval_navi_mumbai.json",
+    "results/steady_rain_check_navi_mumbai.json"
+  ],
+  "chosen": "node_mlp",
+  "wins": {
+    "gnn": 1,
+    "node_mlp": 4
+  },
+  "candidates": {
+    "gnn": {
+      "beats_baselines": true,
+      "rain_gate_ok": true,
+      "head_rmse_m": 0.5569,
+      "flow_nse": 0.6773,
+      "flood_f1": 0.8727,
+      "flood_pr_auc": 0.9422,
+      "steady_rain_agreement_0_50": 0.956
+    },
+    "node_mlp": {
+      "beats_baselines": true,
+      "rain_gate_ok": true,
+      "head_rmse_m": 0.4548,
+      "flow_nse": 0.957,
+      "flood_f1": 0.8785,
+      "flood_pr_auc": 0.945,
+      "steady_rain_agreement_0_50": 0.749
+    }
+  },
+  "rain_gate": {
+    "gnn": {
+      "ok": true,
+      "reason": "ok",
+      "levels_mm_hr": [
+        0.0,
+        10.0,
+        25.0,
+        50.0,
+        100.0,
+        200.0
+      ],
+      "flooded_nodes": [
+        0,
+        0,
+        0,
+        0,
+        966,
+        1045
+      ],
+      "mean_risk": [
+        0.0002,
+        0.0002,
+        0.0003,
+        0.0006,
+        0.7701,
+        0.9376
+      ],
+      "max_risk": [
+        0.001,
+        0.0019,
+        0.0009,
+        0.0161,
+        0.9965,
+        0.9985
+      ],
+      "n_nodes": 1045
+    },
+    "node_mlp": {
+      "ok": true,
+      "reason": "ok",
+      "levels_mm_hr": [
+        0.0,
+        10.0,
+        25.0,
+        50.0,
+        100.0,
+        200.0
+      ],
+      "flooded_nodes": [
+        0,
+        0,
+        384,
+        862,
+        959,
+        1028
+      ],
+      "mean_risk": [
+        0.0,
+        0.0005,
+        0.2087,
+        0.7984,
+        0.9305,
+        0.9951
+      ],
+      "max_risk": [
+        0.0001,
+        0.1246,
+        0.9733,
+        0.9999,
+        1.0,
+        1.0
+      ],
+      "n_nodes": 1045
+    }
+  }
+}
