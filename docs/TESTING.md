@@ -2,7 +2,7 @@
 
 About 15 minutes. Start everything with:
 ```powershell
-cd C:\Users\aarya\OneDrive\Desktop\CODING\floodsense
+cd path\to\floodsense
 powershell -ExecutionPolicy Bypass -File scripts\run_all.ps1
 ```
 If a port is busy the script says so; pick others, e.g. `-ApiPort 8010 -TwinPort 5175`.
@@ -14,9 +14,11 @@ If a port is busy the script says so; pick others, e.g. `-ApiPort 8010 -TwinPort
 - [ ] `POST /api/v1/flood-result` with the same body → JSON with `"schema": "floodresult/1"` and `provenance.synthetic_network: true`.
 - [ ] `{"city_name": "navi_mumbai", ...}` → 404 "not registered" (there is no Navi Mumbai drainage data).
 
-## 2. Dashboard (http://localhost:3001)
-- [ ] Orange banner says SYNTHETIC NETWORK; no CORS errors in the browser console (F12).
-- [ ] Move the rainfall control: flooded count goes up with rain; 0 mm/h shows no flooding.
+## 2. Dashboard (http://localhost:3000)
+- [ ] First screen is a full-screen flood scene with a giant depth number (e.g. "1.98 m" at 45 mm/h) cut by the waterline. The panel at the bottom says "Synthetic test network" and shows the research-prototype disclaimer.
+- [ ] Drag the "Set the rain" slider and release: the number, the water level, "Flooding" and "Critical" update. At 0 mm/h the number is "0 cm" and nothing floods.
+- [ ] Scroll: How it works, drain map (open the scenario explorer on the right and run a sweep), Evidence, Plans, FAQ (each question opens), Footer. No console errors (F12), no sideways scrolling at 375 px wide.
+- [ ] Evidence numbers match `results/eval.json` (F1 0.95, head error 0.45 m) and `results/steady_rain_check.json` (96 % agreement).
 
 ## 3. 3D twin (http://localhost:5174/?flood=1)
 - [ ] City loads; credits visible at the bottom; "Heights estimated for 99.6%" chip visible.

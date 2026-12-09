@@ -1,0 +1,70 @@
+{
+  "n_events": 400,
+  "n_nodes": 1045,
+  "n_edges": 1344,
+  "n_loop_conduits": 315,
+  "T_steps": 96,
+  "step_min": 5,
+  "network_source": "APPROXIMATE network for a real area, inferred by swmm/osm_network.py: drains along OSM main roads and waterways, levels from the Copernicus DEM (CityTwin), 16 outfalls at the creek / low ground, pipes and open channels sized for an assumed 50 mm/h design storm. NOT the real drainage system; no tide, ponds, pumps or real pipe data.",
+  "flood_definition": "node flood depth (ponded depth above rim, SWMM ALLOW_PONDING; ponded area 3% of the node catchment, 400-5000 m2) > 0.001 m; outfall excluded",
+  "flooded_fraction_node_timesteps": 0.0538689210803369,
+  "events_with_any_flooding": 264,
+  "max_flood_depth_m": 6.324433326721191,
+  "continuity_error_routing_pct": {
+    "mean_abs": 0.3473325,
+    "max_abs": 1.779,
+    "mean_signed": 0.3296125
+  },
+  "continuity_error_runoff_pct": {
+    "mean_abs": 0.020882500000000005,
+    "max_abs": 0.089
+  },
+  "solver_wall_s_per_event": {
+    "mean": 30.232314764468466,
+    "median": 23.97966050170362,
+    "p95": 75.71174747168536,
+    "min": 7.782515599858016,
+    "max": 204.59444879740477
+  },
+  "solver_wall_definition": "perf_counter: model open/parse/init + all solver steps + close; excludes .inp writing, Python result extraction, report/continuity parsing; single-threaded per event; workers=4 parallel processes",
+  "total_generation_wall_s": 3124.196300499607,
+  "split_counts": {
+    "train": 280,
+    "val": 60,
+    "test": 60,
+    "test_extrapolation": 28
+  },
+  "storm_total_mm": {
+    "mean": 74.39704447630942,
+    "median": 53.821852325501425,
+    "p95": 193.61881684614525,
+    "min": 12.19406196549388,
+    "max": 259.78322923626837
+  },
+  "storm_peak_mm_hr": {
+    "mean": 85.8926036316141,
+    "median": 56.31672912182608,
+    "p95": 200.0,
+    "min": 2.4928451313505073,
+    "max": 200.0
+  },
+  "storm_types": {
+    "block": 44,
+    "chicago": 132,
+    "multipeak": 163,
+    "triangular": 61
+  },
+  "max_train_total_mm": 179.93207630086937,
+  "extrap_min_total_mm": 180.4942324045061,
+  "hardware": {
+    "cpu": "13th Gen Intel(R) Core(TM) i5-13420H",
+    "logical_cores": 12,
+    "os": "Windows-11-10.0.26200-SP0",
+    "python": "3.12.10",
+    "pyswmm": "2.2.0",
+    "swmm_engine": "5.2.4",
+    "numpy": "1.26.4"
+  },
+  "date": "2026-12-09T12:48:32+05:30",
+  "seed": 12345
+}

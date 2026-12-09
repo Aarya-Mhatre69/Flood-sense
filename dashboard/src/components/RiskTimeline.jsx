@@ -1,5 +1,5 @@
 /**
- * RiskTimeline — shows flood risk and flooded node count over recent predictions.
+ * RiskTimeline - shows flood risk and flooded node count over recent predictions.
  * Rendered in a collapsible bottom panel.
  */
 
@@ -27,7 +27,7 @@ export function RiskTimeline({ history }) {
   return (
     <div className={`
       absolute bottom-0 left-0 right-0
-      bg-gray-900 border-t border-gray-700 transition-all duration-300
+      bg-[#0a3150]/90 backdrop-blur border-t border-white/20 transition-all duration-300
       ${open ? "h-52" : "h-9"}
     `}>
       <button
@@ -35,14 +35,13 @@ export function RiskTimeline({ history }) {
         aria-expanded={open}
         aria-label={open ? "Collapse risk timeline" : "Expand risk timeline"}
         onClick={() => setOpen(o => !o)}
-        className="w-full h-9 flex items-center justify-between px-4 text-sm text-gray-400
-                   hover:text-white hover:bg-gray-800 transition-colors"
+        className="w-full h-9 flex items-center justify-between px-4 text-sm text-cyan-100/80
+                   hover:text-white hover:bg-white/15 transition-colors"
       >
         <span className="flex items-center gap-2">
-          <span>📈</span>
           <span>Risk timeline</span>
           {chartData.length > 0 && (
-            <span className="text-gray-600 text-xs">({chartData.length} readings)</span>
+            <span className="text-cyan-100/60 text-xs">({chartData.length} readings)</span>
           )}
         </span>
         <span>{open ? "▼" : "▲"}</span>
@@ -51,21 +50,21 @@ export function RiskTimeline({ history }) {
       {open && (
         <div className="px-4 pb-2" style={{ height: "calc(100% - 36px)" }}>
           {chartData.length === 0 ? (
-            <p className="text-gray-600 text-sm text-center pt-6">
+            <p className="text-cyan-100/60 text-sm text-center pt-6">
               No history yet (kept in server memory; resets on restart).
             </p>
           ) : (
             <ResponsiveContainer width="100%" height="100%">
               <LineChart data={chartData} margin={{ top: 4, right: 20, bottom: 0, left: 0 }}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#1f2937" />
-                <XAxis dataKey="time" tick={{ fill: "#6b7280", fontSize: 10 }} />
-                <YAxis yAxisId="left"  tick={{ fill: "#6b7280", fontSize: 10 }} />
-                <YAxis yAxisId="right" orientation="right" tick={{ fill: "#6b7280", fontSize: 10 }} />
+                <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.12)" />
+                <XAxis dataKey="time" tick={{ fill: "#bfe6f2", fontSize: 10 }} />
+                <YAxis yAxisId="left"  tick={{ fill: "#bfe6f2", fontSize: 10 }} />
+                <YAxis yAxisId="right" orientation="right" tick={{ fill: "#bfe6f2", fontSize: 10 }} />
                 <Tooltip
-                  contentStyle={{ background: "#111827", border: "1px solid #374151", fontSize: 12 }}
-                  labelStyle={{ color: "#9ca3af" }}
+                  contentStyle={{ background: "#0a3150", border: "1px solid rgba(255,255,255,0.25)", fontSize: 12 }}
+                  labelStyle={{ color: "#d9f2f8" }}
                 />
-                <Legend wrapperStyle={{ fontSize: 11, color: "#9ca3af" }} />
+                <Legend wrapperStyle={{ fontSize: 11, color: "#d9f2f8" }} />
                 <Line
                   yAxisId="left" type="monotone" dataKey="max_risk_pct"
                   stroke="#ef4444" dot={false} strokeWidth={2} name="Max risk (%)"

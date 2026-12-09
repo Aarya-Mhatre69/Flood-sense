@@ -129,7 +129,7 @@ export function SchematicMap({ city, predictions, reason }) {
 
   const fmt = (v, d) => (v == null || isNaN(Number(v)) ? "-" : Number(v).toFixed(d));
   return (
-    <div ref={wrapRef} className="relative w-full h-full bg-gray-950" data-testid="schematic-map">
+    <div ref={wrapRef} className="relative w-full h-full bg-[#08263c]" data-testid="schematic-map">
       <canvas
         ref={canvasRef}
         style={{ width: size.w, height: size.h }}
@@ -138,14 +138,14 @@ export function SchematicMap({ city, predictions, reason }) {
         role="img"
         aria-label="Schematic drainage network coloured by flood risk"
       />
-      <div className="absolute top-3 left-3 max-w-xs px-3 py-2 rounded bg-gray-900/90 border border-gray-700 text-xs text-gray-300">
+      <div className="absolute top-3 left-3 max-w-xs px-3 py-2 rounded bg-[#0a3150]/85 backdrop-blur border border-white/20 text-xs text-cyan-50">
         <div className="font-semibold text-white">Schematic network view</div>
         <div>{reason} Positions are relative (north up); this is not a map of a real place.</div>
       </div>
       {!graph && (
-        <div className="absolute inset-0 flex items-center justify-center text-sm text-gray-400">Loading network...</div>
+        <div className="absolute inset-0 flex items-center justify-center text-sm text-cyan-100/80">Loading network...</div>
       )}
-      <div className="absolute bottom-16 left-3 flex gap-3 text-xs text-gray-300 bg-gray-900/80 px-2 py-1 rounded">
+      <div className="absolute bottom-16 left-3 flex gap-3 text-xs text-cyan-50 bg-[#0a3150]/80 backdrop-blur px-2 py-1 rounded">
         {[0.1, 0.45, 0.75, 0.95].map((r) => (
           <span key={r} className="flex items-center gap-1">
             <i className="inline-block w-2.5 h-2.5 rounded-full" style={{ background: riskToColor(r) }} />
@@ -159,7 +159,7 @@ export function SchematicMap({ city, predictions, reason }) {
       </div>
       {hover && (
         <div
-          className="absolute pointer-events-none z-10 px-2 py-1.5 rounded bg-gray-900 border border-gray-700 text-xs font-mono text-gray-200"
+          className="absolute pointer-events-none z-10 px-2 py-1.5 rounded bg-[#0a3150]/90 backdrop-blur border border-white/20 text-xs font-mono text-cyan-50"
           style={{ left: Math.max(4, Math.min(hover.x + 12, size.w - 190)), top: Math.max(hover.y - 10, 4) }}
         >
           <div className="font-semibold text-white">{hover.p.id}</div>

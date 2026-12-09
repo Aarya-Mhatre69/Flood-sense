@@ -1,11 +1,11 @@
 /**
- * FloodMap — Mapbox GL JS map component.
+ * FloodMap - Mapbox GL JS map component.
  *
  * Layers:
- *   1. heatmap  — visible at zoom < 12, weighted by flood_risk
- *   2. circles  — visible at zoom >= 12, one per node coloured by risk
+ *   1. heatmap  - visible at zoom < 12, weighted by flood_risk
+ *   2. circles  - visible at zoom >= 12, one per node coloured by risk
  *
- * Updates via map.getSource().setData() — no React re-render on data change.
+ * Updates via map.getSource().setData() - no React re-render on data change.
  */
 
 import { useEffect, useRef, useState } from "react";
@@ -61,7 +61,7 @@ function buildPopup(props) {
   root.appendChild(row("Flood depth", `${num(props.flood_depth_m, 2)} m`, "#f87171"));
   root.appendChild(row("Head", `${num(props.hydraulic_head_m, 2)} m`, "#60a5fa"));
   root.appendChild(row("Flow", `${num(props.flowrate_ls, 1)} L/s`, "#34d399"));
-  root.appendChild(row("Elev", `${num(props.elevation_m, 1)} m`, "#9ca3af"));
+  root.appendChild(row("Elev", `${num(props.elevation_m, 1)} m`, "#d9f2f8"));
   return root;
 }
 
@@ -164,7 +164,7 @@ export function FloodMap({ predictions, center, synthetic }) {
 
   if (!MAPBOX_TOKEN) {
     return (
-      <div role="alert" className="w-full h-full flex items-center justify-center bg-gray-900 p-6 text-center">
+      <div role="alert" className="w-full h-full flex items-center justify-center bg-[#0a3150]/90 backdrop-blur p-6 text-center">
         <p className="text-orange-300 text-sm max-w-md">
           Map unavailable: VITE_MAPBOX_TOKEN is not set. Add a Mapbox public token to the
           dashboard environment and rebuild.
@@ -177,7 +177,7 @@ export function FloodMap({ predictions, center, synthetic }) {
     <div className="relative w-full h-full">
       <div ref={mapContainerRef} className="w-full h-full" />
       {mapError && (
-        <div role="alert" className="absolute top-3 left-1/2 -translate-x-1/2 z-20 px-3 py-1 rounded bg-red-950 border border-red-700 text-red-200 text-xs">
+        <div role="alert" className="absolute top-3 left-1/2 -translate-x-1/2 z-20 px-3 py-1 rounded bg-rose-900/80 border border-rose-300/40 text-rose-100 text-xs">
           Map error: {mapError}
         </div>
       )}

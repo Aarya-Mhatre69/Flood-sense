@@ -62,3 +62,10 @@ twin/.env
 *.swp
 .DS_Store
 Thumbs.db
+
+# Local-only: run logs (they contain local paths), the hand-off note between local Claude threads, recorded frames
+results/gen_*_log.txt
+results/parts*/*.log
+docs/HANDOFF_NEW_THREAD.md
+dashboard/scripts/*_frames/
+docs/media/*_frames/
