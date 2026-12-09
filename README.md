@@ -146,6 +146,10 @@ Re-record the GIF above (API and dashboard running, Chrome and ffmpeg installed)
 
 Technical details (training and serving contract, checkpoint format): [`docs/BACKEND_PLAN.md`](docs/BACKEND_PLAN.md).
 
+## Contributing
+
+Pull requests are welcome, especially new cities, better evaluation and docs. See [CONTRIBUTING.md](CONTRIBUTING.md). If FloodSense is useful to you, a star helps others find it.
+
 ## Credits and licence
 
 Rainfall: [Open-Meteo](https://open-meteo.com). Map data: OpenStreetMap contributors. Drainage simulation: [EPA SWMM](https://www.epa.gov/water-research/storm-water-management-model-swmm). Issues and pull requests are welcome; any new number in the docs must come from a script output in `results/`.

@@ -277,7 +277,7 @@ def main():
     else:
         _init_worker(net, T)
         results = map(_run_spooled, jobs)
-    with tempfile.TemporaryDirectory(prefix="fs_swmm_") as wd:  # kept for the serial path's old behaviour
+    with tempfile.TemporaryDirectory(prefix="fs_swmm_"):  # kept for the serial path's old behaviour
         for s, ((r, meta), res) in enumerate(zip(storms, results)):
             if res["steps"] < T:
                 raise RuntimeError(f"event {s}: solver produced {res['steps']} < {T} steps")
