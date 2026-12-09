@@ -1,53 +1,62 @@
-# Deploying FloodSense + CityTwin
+# Deploying FloodSense
 
-One system on one domain: the browser loads the CityTwin 3D viewer (static files) and talks to the FloodSense API
-under `/api` on the same origin, so the viewer's strict CSP (`connect-src 'self'`) holds and no CORS is needed.
+Two parts, hosted separately:
 
 ```
-browser ──https──> Caddy ──/api/*──> FloodSense API container (FastAPI + model files)
-                     └──── /* ─────> CityTwin web/dist (static: HTML, JS, building + terrain tiles)
+browser ──> Vercel (static React dashboard) ──VITE_API_URL──> API host (FastAPI + model files, Docker)
 ```
 
-Files: [`deploy/compose.yml`](../deploy/compose.yml), [`deploy/Caddyfile`](../deploy/Caddyfile),
-[`scripts/pack_artifacts.py`](../scripts/pack_artifacts.py), [`scripts/fetch_artifacts.py`](../scripts/fetch_artifacts.py).
+Vercel serves the dashboard. The API needs PyTorch and the model files, which do not fit Vercel's function size limit, so it runs as a Docker container on any host (Railway, Render, Fly.io or your own VM).
 
-## Blockers before going PUBLIC
-* **Copernicus terrain licence.** CityTwin's `web/dist` includes the terrain tiles. Whether they may be redistributed
-  is not confirmed (CityTwin `docs/RELEASE_CHECKLIST.md`). Until it is, run this only privately (localhost, a VPN, or
-  behind a login). A release build refuses to run unless `CITYTWIN_TERRAIN_LICENCE_OK=1` is set by a person who checked.
-* **Labels.** Every response and the viewer banner already say "research prototype / not a forecast"; keep them.
-* Work through CityTwin `docs/RELEASE_CHECKLIST.md` (attribution, notices, headers).
+## 1. Pack the model files
 
-## Local or private test (works today)
+Model files are not in git. On the machine that trained them:
+
 ```powershell
-cd ..\citytwin\web; npm ci; npm run build; cd ..\..\floodsense
-docker compose -f deploy/compose.yml up -d --build
-# open http://localhost/?flood=1 , then "Ask FloodSense API" in the flood panel
+python scripts/pack_artifacts.py
 ```
-The API reads model and graph files from `data/graph` (mounted). Stop with `docker compose -f deploy/compose.yml down`.
 
-## On a server (any VM with Docker)
-1. Point a domain's DNS at the server.
-2. Pack the model files on your machine: `python scripts/pack_artifacts.py`. Upload `dist/floodsense-artifacts.tar.gz`
-   where the server can download it over https (e.g. a GitHub release asset) and note the printed sha256.
-3. On the server: clone both repos side by side, build the viewer (`citytwin/web`: `npm ci && npm run build`), then
-   ```bash
-   cd floodsense
-   SITE_ADDRESS=your.domain ARTIFACT_URL=https://... ARTIFACT_SHA256=<hash> docker compose -f deploy/compose.yml up -d --build
-   ```
-   Caddy gets an HTTPS certificate automatically. The API downloads, verifies and unpacks the artifacts on start.
-4. Check `https://your.domain/api/v1/readyz` (200 = model and graphs loaded) and `https://your.domain/?flood=1`.
+Upload `dist/floodsense-artifacts.tar.gz` somewhere the API host can download over https (a GitHub release asset works) and note the printed sha256. The bundle holds, per city, `<city>.npz` + `<city>.json` (the drain graph) and the served model (`model_weights.pt` for `synthnet`, `<city>.model.pt` for others). A model is only used for the network it was trained on.
 
-## What is served
-* `data/graph/model_weights.pt`: the model for the synthetic network (`synthnet`), chosen by `training.select_serving`.
-* `data/graph/<city>.model.pt`: a model for one real area, e.g. `navi_mumbai.model.pt`. A model is only ever used for
-  the network it was trained on; other cities answer 503 "no model trained".
-* `data/graph/<city>.npz` + `.json`: the drainage graph per city.
+## 2. Deploy the API
 
-## Updating the model
-Retrain (README "Run it"), run `python -m training.select_serving [--net <city>]`, repack, upload, restart with the new
-`ARTIFACT_URL`/`ARTIFACT_SHA256`.
+Use the repo `Dockerfile`. On Render, create a **Blueprint** from the repo: `render.yaml` sets everything except the three values below, which you enter in the Render dashboard (`railway.toml` is the equivalent for Railway). The free plan has 512 MB of RAM and sleeps when idle, so the first request after a pause is slow. Variables:
 
-## Not done
-* Not deployed anywhere yet; this setup has been run locally only (see the checks in docs/TESTING.md).
-* No database is needed; Supabase (history) is optional and off unless `SUPABASE_URL` is set.
+| Variable | Value |
+|---|---|
+| `ENV` | `production` |
+| `ARTIFACT_URL`, `ARTIFACT_SHA256` | the bundle from step 1 |
+| `CORS_ORIGINS` | the Vercel dashboard origin, e.g. `https://your-app.vercel.app` |
+| `TRUST_PROXY` | `1` (the host terminates TLS) |
+
+On start the API downloads, verifies and unpacks the bundle. Check `https://<api-host>/api/v1/readyz`: 200 means model and graphs loaded. Keep one replica; rate limits live in process memory.
+
+## 3. Deploy the dashboard on Vercel
+
+Import the GitHub repo. `vercel.json` already sets the build (`cd dashboard && npm ci && npm run build`) and output (`dashboard/dist`). Add one environment variable:
+
+* `VITE_API_URL` = `https://<api-host>` (no trailing slash). Production builds refuse to run without it.
+
+Optional: `VITE_MAPBOX_TOKEN` (a public token) for the real map; without it the dashboard draws the schematic network.
+
+## 4. Check it
+
+Open the Vercel URL: the flood scene loads, the slider changes the number, and the drain map shows nodes. `?city=navi_mumbai` shows the approximate-network note.
+
+## Self-host on one machine
+
+```bash
+cd dashboard && VITE_API_URL=https://your.domain npm ci && VITE_API_URL=https://your.domain npm run build && cd ..
+SITE_ADDRESS=your.domain CITYTWIN_DIST=../dashboard/dist ARTIFACT_URL=https://... ARTIFACT_SHA256=<hash> docker compose -f deploy/compose.yml up -d --build
+```
+
+Caddy adds HTTPS, serves the built dashboard and proxies `/api` to the API container. (`CITYTWIN_DIST` is just the name of the folder variable in the compose file.)
+
+## Updating a model
+
+Retrain, run `python -m training.select_serving [--net <city>]`, repack, upload, and restart the API with the new `ARTIFACT_URL` and `ARTIFACT_SHA256`.
+
+## Notes
+
+* No database is needed. Supabase history is optional and off unless `SUPABASE_URL` is set.
+* Keep the research-prototype and approximate-network labels; they are part of every response.

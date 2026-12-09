@@ -1,0 +1,23 @@
+# Render Blueprint for the FloodSense API (Docker). The dashboard is deployed separately on Vercel.
+# Secrets and per-deploy values (marked sync: false) are entered in the Render dashboard, never in git.
+services:
+  - type: web
+    name: floodsense-api
+    runtime: docker
+    dockerfilePath: ./Dockerfile
+    plan: free            # 512 MB RAM; move to "starter" if the API runs out of memory
+    healthCheckPath: /api/v1/readyz
+    autoDeploy: true
+    envVars:
+      - key: ENV
+        value: production
+      - key: TRUST_PROXY
+        value: "1"
+      - key: FORWARDED_ALLOW_IPS
+        value: "*"
+      - key: ARTIFACT_URL        # https link to floodsense-artifacts.tar.gz (a GitHub release asset)
+        sync: false
+      - key: ARTIFACT_SHA256     # contents of dist/floodsense-artifacts.tar.sha256
+        sync: false
+      - key: CORS_ORIGINS        # the Vercel dashboard origin, e.g. https://your-app.vercel.app
+        sync: false

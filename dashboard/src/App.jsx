@@ -36,7 +36,8 @@ export default function App() {
   if (!cities) return <div className="p-6 text-[var(--muted)]">Connecting to API...</div>;
   if (!cities.length) return <div role="alert" className="notice m-6">No cities are registered on the API.</div>;
   const wanted = new URLSearchParams(window.location.search).get("city");
-  const city = cities.find((c) => c.name === wanted) || cities[0];
+  // Default to a fully synthetic-ground-truth city; approximate real-area networks are opt-in via ?city=
+  const city = cities.find((c) => c.name === wanted) || cities.find((c) => c.data_source !== "approximate_osm") || cities[0];
   return <Dashboard key={city.name} CITY={city.name} cityInfo={city} />;
 }
 
@@ -80,7 +81,7 @@ function Dashboard({ CITY, cityInfo }) {
       <main>
         <Hero summary={summary} rainfall={rainfall} manualOnly={manualOnly} manualRain={manualRain} onRain={setManualRain}
           loading={loading} modelStatus={modelStatus} cityName={CITY} disclaimer={disclaimer}
-          notes={statusNotes({ modelStatus, degraded, synthetic: !!cityInfo.synthetic, outage })} />
+          notes={statusNotes({ modelStatus, degraded, synthetic: !!cityInfo.synthetic, approximate: cityInfo.data_source === "approximate_osm", outage })} />
         <TechStrip />
         <HowItWorks />
         <Product>

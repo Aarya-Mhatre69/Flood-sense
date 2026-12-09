@@ -41,7 +41,7 @@ export function OutageBanner({ message }) {
 }
 
 /** Compact list of everything the user must know about the output (replaces the old full-width banners). */
-export function statusNotes({ modelStatus, degraded, synthetic, outage }) {
+export function statusNotes({ modelStatus, degraded, synthetic, approximate, outage }) {
   const out = [];
   if (outage) out.push(`Live rainfall data unavailable, no prediction can be shown. ${outage}`);
   if (modelStatus === "unavailable") out.push("Model unavailable: displayed values are not predictions.");
@@ -50,6 +50,7 @@ export function statusNotes({ modelStatus, degraded, synthetic, outage }) {
   else if (modelStatus === "failed_sanity") out.push("Model failed sanity checks: outputs are not meaningful predictions.");
   else if (modelStatus && modelStatus !== "validated") out.push(`Model status: ${modelStatus}`);
   if (synthetic) out.push("Synthetic test network, not a real drainage system.");
+  if (approximate) out.push("Approximate drain network inferred from open data, not the real system. Experimental: compared with SWMM it over-reports flooding at moderate rain (20 to 40 mm/h).");
   if (degraded) out.push("Results are degraded (partial or fallback inputs).");
   return out;
 }
