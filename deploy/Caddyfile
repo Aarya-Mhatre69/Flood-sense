@@ -1,0 +1,27 @@
+# One domain: the CityTwin 3D viewer (static files) and the FloodSense API under /api.
+# SITE_ADDRESS: your domain (Caddy then gets an HTTPS certificate automatically), or ":80" for a local test.
+{$SITE_ADDRESS::80} {
+	encode zstd gzip
+
+	handle /api/* {
+		reverse_proxy api:8000
+	}
+
+	handle {
+		root * /srv/site
+		# tiles are stored as foo.bin + foo.bin.br; serve the brotli copy to browsers that accept it
+		file_server {
+			precompressed br
+		}
+	}
+
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		X-Content-Type-Options nosniff
+		Referrer-Policy no-referrer
+		Content-Security-Policy "frame-ancestors 'none'"
+		-Server
+	}
+	header /manifest.json Cache-Control no-cache
+	header /*/manifest.json Cache-Control no-cache
+}

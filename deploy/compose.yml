@@ -1,0 +1,28 @@
+# Whole system on one machine: Caddy (HTTPS, static 3D viewer, /api proxy) + the FloodSense API.
+#   1. Build the viewer:  cd ../citytwin/web && npm ci && npm run build      (see docs/DEPLOY.md for the licence gate)
+#   2. Model files: put them in ../data/graph, or set ARTIFACT_URL + ARTIFACT_SHA256 (scripts/pack_artifacts.py)
+#   3. SITE_ADDRESS=your.domain docker compose -f deploy/compose.yml up -d --build
+services:
+  api:
+    build: ..
+    environment:
+      PORT: "8000"
+      FORWARDED_ALLOW_IPS: "*"          # only Caddy can reach the API (no published port)
+      ARTIFACT_URL: ${ARTIFACT_URL:-}
+      ARTIFACT_SHA256: ${ARTIFACT_SHA256:-}
+    volumes:
+      - ../data:/app/data
+    restart: unless-stopped
+  web:
+    image: caddy:2
+    depends_on: [api]
+    ports: ["80:80", "443:443"]
+    environment:
+      SITE_ADDRESS: ${SITE_ADDRESS:-:80}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - ${CITYTWIN_DIST:-../../citytwin/web/dist}:/srv/site:ro
+      - caddy_data:/data
+    restart: unless-stopped
+volumes:
+  caddy_data:

@@ -50,7 +50,7 @@ import numpy as np
 
 PathLike = Union[str, "os.PathLike[str]"]
 
-DATA_SOURCES = ("swmm", "osm", "synthetic")
+DATA_SOURCES = ("swmm", "osm", "synthetic", "approximate_osm")  # approximate_osm: drains inferred from OSM + DEM (swmm/osm_network.py)
 
 # name -> (ndim, numpy dtype kind(s) accepted)
 _FLOAT = "f"

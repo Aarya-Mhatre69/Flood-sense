@@ -165,6 +165,26 @@ def _run_one(r):
     return run_event(_W["net"], r, _W["T"], workdir=_W["wd"])
 
 
+_KEYS = ("steps", "depth", "head", "flow", "flood_rate", "wall_s", "routing_cont_pct", "runoff_cont_pct")
+
+
+def _run_spooled(job):
+    """Run one storm (or load it from the spool if an earlier run finished it) and spool it atomically."""
+    path, r = job
+    if path and Path(path).exists():
+        try:
+            with np.load(path) as z:
+                return {k: z[k] for k in _KEYS}
+        except Exception:  # noqa: BLE001 - half-written/corrupt file: recompute
+            Path(path).unlink(missing_ok=True)
+    res = _run_one(r)
+    if path:
+        tmp = path + ".tmp.npz"
+        np.savez(tmp, **{k: np.asarray(res[k]) for k in _KEYS})
+        Path(tmp).replace(path)
+    return res
+
+
 def assign_splits(rng, total_mm, S, frac=(0.70, 0.15, 0.15), n_extrap_frac=0.07):
     """Per-event split. The heaviest ~7% of storms are forced into test (extrapolation set):
     guarantees test contains storms heavier than every train storm."""
@@ -238,13 +258,25 @@ def main():
 
     t_start = time.perf_counter()
     storms = [sample_storm(rng, T) for _ in range(S)]       # same rng stream as the old serial loop
+    # Every finished storm is saved to a spool folder, so a crash costs minutes, not hours: rerun the same command
+    # and finished storms are reused. The spool is tied to a fingerprint of the network + storms (stale = cleared).
+    import hashlib
+    import shutil
+    fp = hashlib.sha256(np.concatenate([np.stack([r for r, _ in storms]).ravel(), net.invert, net.max_depth]).tobytes()).hexdigest()[:16]
+    spool = Path(a.out) / a.name / "_spool"
+    if not a.no_write:
+        stale = spool.exists() and (not (spool / "fingerprint").exists() or (spool / "fingerprint").read_text() != fp)
+        if stale:
+            shutil.rmtree(spool)
+        spool.mkdir(parents=True, exist_ok=True); (spool / "fingerprint").write_text(fp)
+    jobs = [(str(spool / f"ev{s:04d}.npz") if not a.no_write else "", r) for s, (r, _) in enumerate(storms)]
     if a.workers > 1:
         from concurrent.futures import ProcessPoolExecutor
         pool = ProcessPoolExecutor(a.workers, initializer=_init_worker, initargs=(net, T))
-        results = pool.map(_run_one, [r for r, _ in storms], chunksize=1)
+        results = pool.map(_run_spooled, jobs, chunksize=1)
     else:
         _init_worker(net, T)
-        results = map(_run_one, [r for r, _ in storms])
+        results = map(_run_spooled, jobs)
     with tempfile.TemporaryDirectory(prefix="fs_swmm_") as wd:  # kept for the serial path's old behaviour
         for s, ((r, meta), res) in enumerate(zip(storms, results)):
             if res["steps"] < T:
@@ -340,6 +372,7 @@ def main():
     Path(a.results).write_text(json.dumps(res, indent=2))
     print(json.dumps({k: res[k] for k in ("n_events", "n_nodes", "n_edges", "flooded_fraction_node_timesteps",
                                            "solver_wall_s_per_event", "continuity_error_routing_pct", "split_counts")}, indent=2))
+    shutil.rmtree(spool, ignore_errors=True)
     print(f"wrote {out} and {a.results}")
 
 
